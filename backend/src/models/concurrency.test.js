@@ -1,0 +1,124 @@
+'use strict';
+
+// Race tests for booth reservation and session capacity. They need a MongoDB:
+//   TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm test
+// Each run uses its own new database (eventsphere_test_<time>) and drops only
+// that one, so it never touches existing data. Skipped when the variable is unset.
+const test = require('node:test');
+const assert = require('node:assert');
+const mongoose = require('mongoose');
+const Booth = require('./Booth');
+const Session = require('./Session');
+
+const uri = process.env.TEST_MONGODB_URI;
+const id = () => new mongoose.Types.ObjectId();
+
+test('booth and session races', { skip: !uri && 'TEST_MONGODB_URI not set' }, async (t) => {
+  await mongoose.connect(uri, { dbName: `eventsphere_test_${Date.now()}` });
+  try {
+    await runRaceTests(t);
+  } finally {
+    // Models build indexes in the background; let that finish, or it recreates
+    // the database after the drop.
+    await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  }
+});
+
+async function runRaceTests(t) {
+  await t.test('only one of 10 concurrent reservations wins a booth', async () => {
+    const { _id } = await Booth.create({ expoId: id(), boothNumber: 'R1', gridCoordinates: { row: 0, col: 0 } });
+    const copies = await Promise.all(Array.from({ length: 10 }, () => Booth.findById(_id)));
+    const users = copies.map(() => id());
+    const results = await Promise.allSettled(copies.map((b, i) => b.reserve(users[i])));
+
+    const won = results.filter((r) => r.status === 'fulfilled');
+    assert.strictEqual(won.length, 1);
+    assert.ok(results.filter((r) => r.status === 'rejected').every((r) => r.reason.statusCode === 409));
+    const stored = await Booth.findById(_id);
+    assert.strictEqual(stored.status, 'pending');
+    assert.strictEqual(stored.assignedTo.toString(), won[0].value.assignedTo.toString());
+    assert.strictEqual(stored.history.length, 1);
+  });
+
+  await t.test('expired locks are cleared whatever the booth status', async () => {
+    const past = new Date(Date.now() - 60_000);
+    const uiLock = await Booth.create({
+      expoId: id(), boothNumber: 'L1', gridCoordinates: { row: 1, col: 0 },
+      reservationLocked: true, lockedBy: id(),
+    });
+    const pending = await Booth.create({
+      expoId: id(), boothNumber: 'L2', gridCoordinates: { row: 2, col: 0 },
+      status: 'pending', assignedTo: id(), reservationLocked: true, lockedBy: id(),
+    });
+    // Write the past expiry directly: save() would auto-clear it in the pre-save hook.
+    await Booth.updateMany({ _id: { $in: [uiLock._id, pending._id] } }, { reservationExpiresAt: past });
+
+    await Booth.cleanupExpiredLocks();
+
+    for (const b of await Booth.find({ _id: { $in: [uiLock._id, pending._id] } })) {
+      assert.strictEqual(b.reservationLocked, false, b.boothNumber);
+      assert.strictEqual(b.status, 'available', b.boothNumber);
+    }
+  });
+
+  const newSession = (maxCapacity) => Session.create({
+    expoId: id(), title: 'Race', location: 'Hall A', createdBy: id(), maxCapacity,
+    startTime: new Date(Date.now() + 86_400_000), endTime: new Date(Date.now() + 90_000_000),
+  });
+
+  await t.test('10 concurrent registrations fill exactly maxCapacity seats', async () => {
+    const { _id } = await newSession(3);
+    const copies = await Promise.all(Array.from({ length: 10 }, () => Session.findById(_id)));
+    const results = await Promise.allSettled(copies.map((s) => s.registerAttendee(id())));
+
+    assert.strictEqual(results.filter((r) => r.status === 'fulfilled').length, 3);
+    assert.ok(results.filter((r) => r.status === 'rejected').every((r) => /capacity/.test(r.reason.message)));
+    assert.strictEqual((await Session.findById(_id)).attendees.length, 3);
+    // In-memory copy reflects the new seat (controller reads spotsRemaining after).
+    const winner = results.find((r) => r.status === 'fulfilled').value;
+    assert.ok(winner.attendees.length >= 1);
+  });
+
+  await t.test('the same user registering twice at once gets one seat', async () => {
+    const { _id } = await newSession(null);
+    const user = id();
+    const copies = await Promise.all([Session.findById(_id), Session.findById(_id)]);
+    const results = await Promise.allSettled(copies.map((s) => s.registerAttendee(user)));
+
+    assert.strictEqual(results.filter((r) => r.status === 'fulfilled').length, 1);
+    assert.match(results.find((r) => r.status === 'rejected').reason.message, /already registered/);
+    assert.strictEqual((await Session.findById(_id)).attendees.length, 1);
+  });
+
+  await t.test('a paid registration that loses the last seat keeps it and alerts admins', async (st) => {
+    const Notification = require('./Notification');
+    const User = require('./User');
+    const PaymentService = require('../services/payment.service');
+    const sent = [];
+    st.mock.method(Notification, 'createAndEmit', async (_io, n) => { sent.push(n); });
+    st.mock.method(User, 'find', () => ({ select: () => ({ lean: async () => [{ _id: 'admin1' }] }) }));
+    st.mock.method(User, 'findById', async () => ({ name: 'Payer', role: 'attendee' }));
+
+    const { _id } = await newSession(1);
+    await Session.addAttendeeIfRoom(_id, id()); // someone took the only seat
+    const payer = id();
+    const tx = { _id: id(), type: 'session_registration', referenceId: _id, userId: payer, amount: 500, invoiceNumber: 'INV-1' };
+    await new PaymentService({ mockMode: true }).handlePaymentSuccess(tx);
+
+    const stored = await Session.findById(_id);
+    assert.strictEqual(stored.attendees.length, 2);
+    assert.ok(stored.attendees.some((a) => a.userId.equals(payer)));
+    assert.ok(sent.some((n) => n.recipient === 'admin1' && n.title === 'Session over capacity'));
+  });
+
+  await t.test('addAttendeeIfRoom reports full and stores subdocument defaults', async () => {
+    const { _id } = await newSession(1);
+    const first = await Session.addAttendeeIfRoom(_id, id());
+    assert.ok(first.attendees[0].registeredAt instanceof Date);
+    assert.strictEqual(first.attendees[0].attended, false);
+    assert.strictEqual(await Session.addAttendeeIfRoom(_id, id()), 'full');
+    assert.strictEqual(await Session.addAttendeeIfRoom(id(), id()), null);
+  });
+}

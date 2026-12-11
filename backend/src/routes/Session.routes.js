@@ -126,6 +126,19 @@ const resourceValidation = [
     .withMessage("Resource type must not exceed 30 characters."),
 ];
 
+const priceValidation = [
+  body("price")
+    .optional()
+    .isInt({ min: 0 })
+    .withMessage("Price must be a non-negative integer (cents).")
+    .toInt(),
+
+  body("currency")
+    .optional()
+    .isIn(["USD", "EUR", "GBP"])
+    .withMessage("Currency must be one of: USD, EUR, GBP."),
+];
+
 // ─── Validation Schemas ───────────────────────────────────────────────────────
 
 const createSessionValidation = [
@@ -202,6 +215,8 @@ const createSessionValidation = [
     .withMessage("Stream URL must be a valid URL.")
     .isLength({ max: 500 })
     .withMessage("Stream URL must not exceed 500 characters."),
+
+  ...priceValidation,
 ];
 
 const updateSessionValidation = [
@@ -274,6 +289,8 @@ const updateSessionValidation = [
     .trim()
     .isURL()
     .withMessage("Stream URL must be a valid URL."),
+
+  ...priceValidation,
 ];
 
 const updateStatusValidation = [

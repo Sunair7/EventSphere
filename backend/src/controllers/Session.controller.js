@@ -117,6 +117,7 @@ const createSession = async (req, res, next) => {
       isFeatured:   isFeatured   || false,
       streamUrl:    streamUrl    || null,
       price:        price        !== undefined ? price : 0,
+      isPaid:       (price || 0) > 0, // derived; never trust client isPaid
       currency:     currency     || 'USD',
       createdBy:    req.user._id,
     });
@@ -348,12 +349,13 @@ const updateSession = async (req, res, next) => {
     const allowedFields = [
       'title', 'description', 'format', 'location',
       'speakers', 'tags', 'maxCapacity', 'isPublic',
-      'isFeatured', 'streamUrl', 'resources',
+      'isFeatured', 'streamUrl', 'resources', 'price', 'currency',
     ];
 
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) session[field] = req.body[field];
     });
+    if (req.body.price !== undefined) session.isPaid = session.price > 0;
 
     // Handle date updates with conflict re-check
     const newStart = req.body.startTime ? new Date(req.body.startTime) : session.startTime;

@@ -65,6 +65,12 @@ const sessionSchema = z
       .min(1)
       .optional()
       .nullable(),
+    price: z
+      .string()
+      .optional()
+      .refine((v) => !v || (Number(v) >= 0 && Number.isFinite(Number(v))), {
+        message: "Must be 0 or more.",
+      }),
     isPublic: z.boolean().optional(),
     isFeatured: z.boolean().optional(),
     streamUrl: z.string().url().optional().or(z.literal("")),
@@ -145,6 +151,7 @@ function SessionFormPanel({ expoId, session, onClose, onSaved }) {
           startTime: toLocal(session.startTime),
           endTime: toLocal(session.endTime),
           maxCapacity: session.maxCapacity || null,
+          price: session.price ? String(session.price / 100) : "", // cents -> dollars
           isPublic: session.isPublic !== false,
           isFeatured: session.isFeatured || false,
           streamUrl: session.streamUrl || "",
@@ -163,6 +170,7 @@ function SessionFormPanel({ expoId, session, onClose, onSaved }) {
         startTime: new Date(values.startTime).toISOString(),
         endTime: new Date(values.endTime).toISOString(),
         maxCapacity: values.maxCapacity || undefined,
+        price: Math.round(Number(values.price || 0) * 100), // dollars -> cents
         streamUrl: values.streamUrl || undefined,
         description: values.description || undefined,
         speakers, // ← Include speakers in payload
@@ -320,6 +328,22 @@ function SessionFormPanel({ expoId, session, onClose, onSaved }) {
               placeholder="Unlimited if blank"
               {...register("maxCapacity", { valueAsNumber: true })}
               className={cn("input", errors.maxCapacity && "input-error")}
+            />
+          </Field>
+
+          <Field
+            label="Price (USD)"
+            htmlFor="s-price"
+            error={errors.price?.message}
+          >
+            <input
+              id="s-price"
+              type="number"
+              min={0}
+              step="0.01"
+              placeholder="Free if blank or 0"
+              {...register("price")}
+              className={cn("input", errors.price && "input-error")}
             />
           </Field>
 

@@ -1,7 +1,7 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { motion, useInView, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
   CalendarDays,
@@ -30,42 +30,6 @@ import { usePayment } from '@/hooks/usePayment';
 import PaymentModal from '@/components/payment/PaymentModal';
 
 // ── Small helpers ────────────────────────────────────────────────────────
-
-function useAnimatedCounter(end, duration = 1.2, start = 0) {
-  const [display, setDisplay] = useState(start);
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true });
-
-  useEffect(() => {
-    if (!inView) return;
-    if (!end && end !== 0) return;
-
-    let startTime;
-    let rafId;
-    const step = (ts) => {
-      if (!startTime) startTime = ts;
-      const progress = Math.min((ts - startTime) / (duration * 1000), 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(Math.floor(start + (end - start) * eased));
-      if (progress < 1) rafId = requestAnimationFrame(step);
-    };
-
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
-  }, [inView, end, start, duration]);
-
-  return { ref, display };
-}
-
-function CountUp({ value, suffix = '' }) {
-  const { ref, display } = useAnimatedCounter(value ?? 0);
-  return (
-    <span ref={ref} className="tabular-nums">
-      {display.toLocaleString()}
-      {suffix}
-    </span>
-  );
-}
 
 function formatRelativeDate(dateStr) {
   const d = new Date(dateStr);
@@ -521,7 +485,17 @@ export default function AttendeeSessionDetail() {
           )}
 
           {/* Capacity */}
-{session.maxCapacity ? (
+{!session.maxCapacity ? (
+  <div className="card p-5 sm:p-6">
+    <h2 className="flex items-center gap-2 text-headline-sm font-semibold text-on-surface">
+      <Users size={18} className="text-secondary" />
+      Attendance
+      <span className="ml-auto font-mono text-body-sm font-normal text-on-surface-variant">
+        {(session.attendeeCount ?? session.attendees?.length ?? 0).toLocaleString()} registered
+      </span>
+    </h2>
+  </div>
+) : (
   <div className="card p-5 sm:p-6">
     {/* Header */}
     <div className="mb-4 flex items-center justify-between gap-3 flex-wrap">
@@ -531,10 +505,10 @@ export default function AttendeeSessionDetail() {
       </h2>
       <div className="flex items-baseline gap-1.5 font-mono">
         <span className="text-headline-sm font-bold text-on-surface">
-          <CountUp value={session.attendeeCount ?? 0} />
+          {(session.attendeeCount ?? session.attendees?.length ?? 0).toLocaleString()}
         </span>
         <span className="text-body-sm text-on-surface-variant">
-          / <CountUp value={session.maxCapacity ?? 0} /> seats
+          / {session.maxCapacity.toLocaleString()} seats
         </span>
       </div>
     </div>
@@ -566,7 +540,7 @@ export default function AttendeeSessionDetail() {
       </div>
     </div>
   </div>
-) : null}
+)}
 
           {/* Feedback */}
           <div className="card p-5 sm:p-6">

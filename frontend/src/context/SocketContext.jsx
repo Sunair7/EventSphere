@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { io }          from 'socket.io-client';
+import { useQueryClient } from '@tanstack/react-query';
 import toast           from 'react-hot-toast';
 import { useAuth }     from '@/context/AuthContext';
 import { getAccessToken } from '@/context/AuthContext';
@@ -53,26 +54,45 @@ export function SocketProvider({ children }) {
     notifications: false,
   });
 
+  // Listener registry per namespace: survives socket creation/teardown so
+  // consumers that subscribe before connectAll (or across logins) still get events.
+  const listenersRef = useRef({ booths: new Set(), chat: new Set(), notifications: new Set() });
+  const joinedExposRef = useRef(new Set());
+  const queryClient = useQueryClient();
+
+  const subscribe = useCallback((key, socketRef, event, handler) => {
+    const entry = { event, handler };
+    listenersRef.current[key].add(entry);
+    socketRef.current?.on(event, handler);
+    return () => {
+      listenersRef.current[key].delete(entry);
+      socketRef.current?.off(event, handler);
+    };
+  }, []);
+
   // ── Connect all namespaces ──────────────────────────────────────────────────
   const connectAll = useCallback(() => {
-    // Create socket instances on first connect
-    if (!boothSocketRef.current) {
-      boothSocketRef.current  = createSocket(NSP.booths);
-    }
-    if (!chatSocketRef.current) {
-      chatSocketRef.current   = createSocket(NSP.chat);
-    }
-    if (!notifySocketRef.current) {
-      notifySocketRef.current = createSocket(NSP.notifications);
-    }
+    // Create socket instances on first connect; attach recorded listeners to new ones
+    const ensure = (ref, key) => {
+      if (ref.current) return;
+      ref.current = createSocket(NSP[key]);
+      listenersRef.current[key].forEach(({ event, handler }) => ref.current.on(event, handler));
+    };
+    ensure(boothSocketRef,  'booths');
+    ensure(chatSocketRef,   'chat');
+    ensure(notifySocketRef, 'notifications');
 
     const attachNamespace = (socketRef, key) => {
       const socket = socketRef.current;
       if (!socket || socket.connected) return;
 
-      socket.on('connect', () =>
-        setConnected((prev) => ({ ...prev, [key]: true }))
-      );
+      socket.on('connect', () => {
+        setConnected((prev) => ({ ...prev, [key]: true }));
+        // Rooms are lost on reconnect: rejoin
+        if (key === 'booths') {
+          joinedExposRef.current.forEach((expoId) => socket.emit('booth:join_expo', { expoId }));
+        }
+      });
 
       socket.on('disconnect', (reason) => {
         setConnected((prev) => ({ ...prev, [key]: false }));
@@ -130,21 +150,22 @@ export function SocketProvider({ children }) {
   // ── Notification toast handler ──────────────────────────────────────────────
   // Global handler — page-level handlers can override with more specific UI
   useEffect(() => {
-    const socket = notifySocketRef.current;
-    if (!socket || !isAuth) return;
+    if (!isAuth) return;
 
     const handlers = {
+      'notification:new': (payload) => {
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        if (payload?.type === 'booth_approved') {
+          toast.success(payload.title || 'Your booth was approved!');
+        } else if (payload?.type === 'booth_rejected') {
+          toast.error(payload.title || 'Your booth reservation was not approved.');
+        }
+      },
       'notification:new_message': (payload) => {
         toast(`💬 New message: ${payload.preview}`, {
           duration: 5000,
           icon:     '✉️',
         });
-      },
-      'notification:booth_approved': (payload) => {
-        toast.success(`Booth ${payload.boothNumber} approved!`);
-      },
-      'notification:booth_rejected': () => {
-        toast.error('Your booth reservation was not approved.');
       },
       'notification:application_approved': () => {
         toast.success('Your exhibitor application has been approved!');
@@ -167,21 +188,24 @@ export function SocketProvider({ children }) {
       },
     };
 
-    Object.entries(handlers).forEach(([event, handler]) =>
-      socket.on(event, handler)
+    const offs = Object.entries(handlers).map(([event, handler]) =>
+      subscribe('notifications', notifySocketRef, event, handler)
     );
 
-    return () => {
-      Object.keys(handlers).forEach((event) => socket.off(event));
-    };
-  }, [isAuth]);
+    return () => offs.forEach((off) => off());
+  }, [isAuth, queryClient, subscribe]);
 
   // ─── Booth namespace helpers ───────────────────────────────────────────────
   const joinExpoFloorPlan = useCallback((expoId) => {
-    boothSocketRef.current?.emit('booth:join_expo', { expoId });
+    joinedExposRef.current.add(expoId);
+    // If not yet connected, the 'connect' handler emits the join
+    if (boothSocketRef.current?.connected) {
+      boothSocketRef.current.emit('booth:join_expo', { expoId });
+    }
   }, []);
 
   const leaveExpoFloorPlan = useCallback((expoId) => {
+    joinedExposRef.current.delete(expoId);
     boothSocketRef.current?.emit('booth:leave_expo', { expoId });
   }, []);
 
@@ -218,20 +242,14 @@ export function SocketProvider({ children }) {
   // Pages subscribe to specific events and clean up on unmount via useEffect.
   // Returns an unsubscribe function for use in cleanup.
 
-  const onBoothEvent = useCallback((event, handler) => {
-    boothSocketRef.current?.on(event, handler);
-    return () => boothSocketRef.current?.off(event, handler);
-  }, []);
+  const onBoothEvent = useCallback(
+    (event, handler) => subscribe('booths', boothSocketRef, event, handler), [subscribe]);
 
-  const onChatEvent = useCallback((event, handler) => {
-    chatSocketRef.current?.on(event, handler);
-    return () => chatSocketRef.current?.off(event, handler);
-  }, []);
+  const onChatEvent = useCallback(
+    (event, handler) => subscribe('chat', chatSocketRef, event, handler), [subscribe]);
 
-  const onNotifyEvent = useCallback((event, handler) => {
-    notifySocketRef.current?.on(event, handler);
-    return () => notifySocketRef.current?.off(event, handler);
-  }, []);
+  const onNotifyEvent = useCallback(
+    (event, handler) => subscribe('notifications', notifySocketRef, event, handler), [subscribe]);
 
   // ─── Context value ─────────────────────────────────────────────────────────
   const value = useMemo(() => ({

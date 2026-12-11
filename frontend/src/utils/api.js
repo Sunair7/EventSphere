@@ -84,6 +84,7 @@ const parseRateLimitError = (error) => {
     waitSeconds: waitSeconds > 0 ? waitSeconds : null,
     limit: limit ? parseInt(limit, 10) : null,
     remaining: remaining ? parseInt(remaining, 10) : null,
+    response: error.response,
     original: error,
   };
 };
@@ -101,6 +102,7 @@ api.interceptors.response.use(
         // Create a custom error with rate limit info
         const enhancedError = {
           ...error,
+          response: error.response,
           isRateLimit: true,
           rateLimitInfo,
           message: rateLimitInfo.message,
@@ -166,6 +168,7 @@ api.interceptors.response.use(
       statusCode: error.response?.status        || 0,
       isRateLimit: error.isRateLimit || false,
       rateLimitInfo: error.rateLimitInfo || null,
+      response:   error.response,
       original:   error,
     };
 

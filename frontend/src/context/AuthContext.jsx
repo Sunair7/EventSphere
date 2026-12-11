@@ -24,6 +24,19 @@ export const getAccessToken  = ()      => _accessToken;
 export const setAccessToken  = (token) => { _accessToken = token; };
 export const clearAccessToken = ()     => { _accessToken = null;  };
 
+// Post-auth destination: `from` (string or location object) if it is an in-app,
+// non-auth path; otherwise the role home.
+const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
+const resolveDestination = (from, role) => {
+  const target = typeof from === 'string'
+    ? from
+    : from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : null;
+  const path = target?.split(/[?#]/)[0];
+  const ok = target && target.startsWith('/') && !target.startsWith('//')
+    && !AUTH_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+  return ok ? target : (ROLE_HOME[role] || '/');
+};
+
 // ─── Provider ─────────────────────────────────────────────────────────────────
 export function AuthProvider({ children }) {
   const navigate     = useNavigate();
@@ -86,25 +99,23 @@ export function AuthProvider({ children }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Login ──────────────────────────────────────────────────────────────────
-  const login = useCallback(async ({ email, password }) => {
+  const login = useCallback(async ({ email, password }, from = null) => {
     const { data } = await api.post('/auth/login', { email, password });
     const { accessToken, user: loggedInUser } = data.data;
 
-    setAccessToken(loggedInUser);
     setAccessToken(accessToken);
     setUser(loggedInUser);
     scheduleRefresh();
 
     toast.success(`Welcome back, ${loggedInUser.name.split(' ')[0]}!`);
 
-    // Role-based redirect
-    navigate(ROLE_HOME[loggedInUser.role] || '/', { replace: true });
+    navigate(resolveDestination(from, loggedInUser.role), { replace: true });
 
     return loggedInUser;
   }, [navigate, scheduleRefresh]);
 
   // ── Register ───────────────────────────────────────────────────────────────
-  const register = useCallback(async (payload) => {
+  const register = useCallback(async (payload, from = null) => {
     const { data } = await api.post('/auth/register', payload);
     const { accessToken, user: newUser } = data.data;
 
@@ -113,7 +124,7 @@ export function AuthProvider({ children }) {
     scheduleRefresh();
 
     toast.success('Account created successfully!');
-    navigate(ROLE_HOME[newUser.role] || '/', { replace: true });
+    navigate(resolveDestination(from, newUser.role), { replace: true });
 
     return newUser;
   }, [navigate, scheduleRefresh]);

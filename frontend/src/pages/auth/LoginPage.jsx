@@ -52,7 +52,7 @@ export default function LoginPage() {
   const onSubmit = async (values) => {
     setServerError(null);
     try {
-      await login(values);
+      await login(values, from);
       // Navigation handled inside AuthContext.login()
     } catch (err) {
       setServerError(err.message || 'Invalid email or password. Please try again.');

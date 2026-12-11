@@ -59,7 +59,6 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir:          'dist',
       sourcemap:       mode !== 'production',
-      minify:          'esbuild',
       target:          'es2020',
       chunkSizeWarningLimit: 600,
 

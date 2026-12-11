@@ -27,7 +27,7 @@ export const clearAccessToken = ()     => { _accessToken = null;  };
 // Post-auth destination: `from` (string or location object) if it is an in-app,
 // non-auth path; otherwise the role home.
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
-const resolveDestination = (from, role) => {
+export const resolveDestination = (from, role) => {
   const target = typeof from === 'string'
     ? from
     : from?.pathname ? `${from.pathname}${from.search || ''}${from.hash || ''}` : null;

@@ -601,8 +601,8 @@ export default function ExhibitorDashboard() {
       toast.success("Booth reservation cancelled");
       setCancelModalOpen(false);
       setSelectedBoothId(null);
-    } catch (error) {
-      toast.error(error?.message || "Failed to cancel reservation");
+    } catch {
+      // useBooth's cancelBoothReservation already shows the server's error toast.
     } finally {
       setIsCancelling(false);
     }

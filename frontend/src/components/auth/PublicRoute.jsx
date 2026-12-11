@@ -1,7 +1,6 @@
-import { Navigate, Outlet } from 'react-router-dom';
-import { useAuth }           from '@/context/AuthContext';
-import { ROLE_HOME }         from '@/App';
-import PageLoader            from '@/components/ui/PageLoader';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { useAuth, resolveDestination }  from '@/context/AuthContext';
+import PageLoader                       from '@/components/ui/PageLoader';
 
 /**
  * PublicRoute
@@ -10,7 +9,7 @@ import PageLoader            from '@/components/ui/PageLoader';
  *
  * Behaviour:
  * - While auth is hydrating (isLoading) → show <PageLoader /> (prevents flash)
- * - Authenticated → redirect to the user's role home dashboard
+ * - Authenticated → redirect to location.state.from (if an in-app page), else the role home
  * - Not authenticated → render children / <Outlet />
  *
  * Usage (in App.jsx):
@@ -21,16 +20,16 @@ import PageLoader            from '@/components/ui/PageLoader';
  */
 export default function PublicRoute() {
   const { isAuth, isLoading, user } = useAuth();
+  const location = useLocation();
 
   // ── Auth hydration in progress ──────────────────────────────────────────────
   if (isLoading) {
     return <PageLoader />;
   }
 
-  // ── Already authenticated — send to role dashboard ──────────────────────────
+  // ── Already authenticated — back to the page that sent them here, else role home ──
   if (isAuth && user) {
-    const destination = ROLE_HOME[user.role] || '/';
-    return <Navigate to={destination} replace />;
+    return <Navigate to={resolveDestination(location.state?.from, user.role)} replace />;
   }
 
   // ── Not authenticated — render the auth page ────────────────────────────────

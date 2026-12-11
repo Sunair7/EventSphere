@@ -5,6 +5,7 @@ const { validationResult } = require('express-validator');
 const Booth = require('../models/Booth');
 const Expo = require('../models/Expo');
 const User = require('../models/User');
+const { emitBoothChanged } = require('../utils/boothEvents');
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const createError = (statusCode, message) => {
@@ -433,6 +434,7 @@ const updateBooth = async (req, res, next) => {
 
     Object.assign(booth, updates);
     await booth.save();
+    emitBoothChanged(req.app.get('io'), booth);
 
     return res.status(200).json({
       success: true,
@@ -491,6 +493,7 @@ const reserveBooth = async (req, res, next) => {
     }
 
     await booth.reserve(userId);
+    emitBoothChanged(req.app.get('io'), booth);
 
     return res.status(200).json({
       success: true,
@@ -549,6 +552,7 @@ const approveBooth = async (req, res, next) => {
       });
       await booth.save();
     }
+    emitBoothChanged(req.app.get('io'), booth);
 
     return res.status(200).json({
       success: true,
@@ -589,6 +593,7 @@ const rejectBooth = async (req, res, next) => {
       });
       await booth.save();
     }
+    emitBoothChanged(req.app.get('io'), booth);
 
     return res.status(200).json({
       success: true,
@@ -620,6 +625,7 @@ const releaseBooth = async (req, res, next) => {
 
     const previousHolder = booth.assignedTo;
     await booth.release(adminId, note || 'Force-released by admin');
+    emitBoothChanged(req.app.get('io'), booth);
 
     let refund = null;
     if (previousHolder) {
@@ -780,10 +786,22 @@ const cancelBoothReservation = async (req, res, next) => {
       return next(createError(403, 'You do not have permission to cancel this reservation.'));
     }
 
-    // Only allow cancellation if status is 'pending' or 'assigned'
-    if (!['pending', 'assigned'].includes(booth.status)) {
+    if (booth.status === 'assigned') {
+      return next(createError(400, 'This booth is paid. Contact an admin to cancel it and arrange a refund.'));
+    }
+    if (booth.status !== 'pending') {
       return next(createError(400, `Cannot cancel a booth with status: ${booth.status}.`));
     }
+
+    // Kill the pending payment so it cannot re-assign the booth later
+    const Transaction = require('../models/Transaction');
+    const pendingTx = await Transaction.findOne({
+      userId,
+      type: 'booth_reservation',
+      referenceId: booth._id,
+      status: 'pending',
+    });
+    if (pendingTx) await pendingTx.cancel('Booth reservation cancelled by exhibitor');
 
     // Remove from exhibitor profile
     const ExhibitorProfile = require('../models/Exhibitorprofile');
@@ -808,6 +826,7 @@ const cancelBoothReservation = async (req, res, next) => {
     // Send notification
     const Notification = require('../models/Notification');
     const io = req.app.get('io');
+    emitBoothChanged(io, booth);
     await Notification.createAndEmit(io, {
       recipient: userId,
       type: 'booth_released',

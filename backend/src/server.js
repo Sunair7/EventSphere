@@ -287,15 +287,11 @@ initSocketHandlers(io);
 const PaymentService = require('./services/payment.service');
 const Booth = require('./models/Booth');
 
-const resolveMockMode = () => {
-  if (process.env.MOCK_PAYMENTS === 'false') return false;
-  if (process.env.MOCK_PAYMENTS === 'true') return true;
-  return process.env.NODE_ENV !== 'production';
-};
-
-const paymentService = new PaymentService({
-  mockMode: resolveMockMode(),
-});
+// Mock mode comes from MOCK_PAYMENTS (see PaymentService constructor).
+const paymentService = new PaymentService();
+if (paymentService.mockMode) {
+  console.warn('[Payment] MOCK_PAYMENTS=true: every payment auto-succeeds. Never use with real customers.');
+}
 
 // Make it available globally
 global._paymentService = paymentService;

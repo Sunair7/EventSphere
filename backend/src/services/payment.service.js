@@ -12,7 +12,8 @@ const ExhibitorProfile = require('../models/Exhibitorprofile');
 
 class PaymentService {
   constructor(config = {}) {
-    this.mockMode = config.mockMode !== undefined ? config.mockMode : process.env.NODE_ENV === 'development';
+    // Mock mode auto-approves every payment, so it must be switched on explicitly.
+    this.mockMode = config.mockMode !== undefined ? config.mockMode : process.env.MOCK_PAYMENTS === 'true';
     this.stripeSecret = config.stripeSecret || process.env.STRIPE_SECRET_KEY;
     this.stripePublic = config.stripePublic || process.env.STRIPE_PUBLISHABLE_KEY;
   }

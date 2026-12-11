@@ -10,15 +10,8 @@ const Notification = require('../models/Notification');
 const PaymentService = require('../services/payment.service');
 
 // ─── Initialize Payment Service ─────────────────────────────────────────────
-const resolveMockMode = () => {
-  if (process.env.MOCK_PAYMENTS === 'false') return false;
-  if (process.env.MOCK_PAYMENTS === 'true') return true;
-  return process.env.NODE_ENV !== 'production';
-};
-
-const paymentService = new PaymentService({
-  mockMode: resolveMockMode(),
-});
+// Mock mode comes from MOCK_PAYMENTS (see PaymentService constructor).
+const paymentService = new PaymentService();
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const createError = (statusCode, message) => {
@@ -368,8 +361,8 @@ const confirmPayment = async (req, res, next) => {
       return next(createError(400, 'Transaction has expired. Please start again.'));
     }
 
-    // ✅ Check if it's a free transaction
-    if (transaction.amount === 0 || paymentId.startsWith('free_')) {
+    // ✅ Check if it's a free transaction (amount only: paymentId is client-supplied)
+    if (transaction.amount === 0) {
       await transaction.markAsPaid('mock', paymentId);
       await paymentService.handlePaymentSuccess(transaction);
       
@@ -462,8 +455,8 @@ const confirmPendingTransaction = async (req, res, next) => {
       return next(createError(400, 'Transaction has expired. Please start again.'));
     }
 
-    // ✅ Free transactions
-    if (transaction.amount === 0 || (paymentId && String(paymentId).startsWith('free_'))) {
+    // ✅ Free transactions (amount only: paymentId is client-supplied)
+    if (transaction.amount === 0) {
       await transaction.markAsPaid('mock', paymentId || `free_${Date.now()}`);
       await paymentService.handlePaymentSuccess(transaction);
       return res.status(200).json({

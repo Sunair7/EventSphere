@@ -8,6 +8,7 @@ const Session = require('../models/Session');
 const Expo = require('../models/Expo');
 const Notification = require('../models/Notification');
 const PaymentService = require('../services/payment.service');
+const { emitBoothChanged } = require('../utils/boothEvents');
 
 // ─── Initialize Payment Service ─────────────────────────────────────────────
 // Mock mode comes from MOCK_PAYMENTS (see PaymentService constructor).
@@ -41,9 +42,12 @@ const createBoothPayment = async (req, res, next) => {
     const { boothId, paymentMethod = 'mock' } = req.body;
     const userId = req.user._id;
 
-    const booth = await Booth.findById(boothId).populate('expoId', 'title boothPrice boothCurrency');
-    if (!booth) {
+    const booth = await Booth.findById(boothId).populate('expoId', 'title boothPrice boothCurrency status');
+    if (!booth || booth.isDeleted) {
       return next(createError(404, 'Booth not found.'));
+    }
+    if (!booth.expoId || !['published', 'ongoing'].includes(booth.expoId.status)) {
+      return next(createError(400, 'This expo is not open for booth booking.'));
     }
 
     // ── CLEAN UP: null out invoiceNumber on any cancelled transactions
@@ -140,6 +144,7 @@ const createBoothPayment = async (req, res, next) => {
     }
 
     await booth.reserve(userId, 15);
+    emitBoothChanged(req.app.get('io'), booth);
 
     const transaction = await Transaction.createPending({
       userId,
@@ -210,6 +215,14 @@ const createSessionPayment = async (req, res, next) => {
     const session = await Session.findById(sessionId);
     if (!session) {
       return next(createError(404, 'Session not found.'));
+    }
+
+    // Same rules as registerForSession
+    if (!session.isPublic) {
+      return next(createError(403, 'This session is not open for public registration.'));
+    }
+    if (['cancelled', 'completed'].includes(session.status)) {
+      return next(createError(400, `Cannot register for a session with status: ${session.status}.`));
     }
 
     // Check if user is already registered
@@ -379,6 +392,9 @@ const confirmPayment = async (req, res, next) => {
 
     // Confirm payment for paid transactions
     const confirmed = await paymentService.confirmPayment(paymentId, transactionId);
+    if (confirmed.status === 'pending') {
+      return res.status(202).json({ success: true, message: 'Payment is still processing.', data: confirmed });
+    }
 
     return res.status(200).json({
       success: true,
@@ -477,6 +493,9 @@ const confirmPendingTransaction = async (req, res, next) => {
 
     // ✅ Paid transactions
     const confirmed = await paymentService.confirmPayment(paymentId, transactionId);
+    if (confirmed.status === 'pending') {
+      return res.status(202).json({ success: true, message: 'Payment is still processing.', data: confirmed });
+    }
     return res.status(200).json({
       success: true,
       message: 'Payment confirmed successfully! 🎉',
@@ -509,17 +528,14 @@ const cancelTransaction = async (req, res, next) => {
 
     await transaction.cancel(reason || 'Cancelled by user');
 
-    // Release the booth if it was a booth reservation
+    // Release the booth only while the transaction's user still holds it
     if (transaction.type === 'booth_reservation') {
-      const booth = await Booth.findById(transaction.referenceId);
-      if (booth) {
-        await booth.cancelReservation(userId, reason || 'Reservation cancelled by user');
-      }
+      await paymentService.releaseBoothIfHeld(transaction, userId, reason || 'Reservation cancelled by user');
     }
 
-    // Send notification
+    // Send notification (to the transaction owner, also when an admin cancels)
     await paymentService.sendNotification({
-      recipient: userId,
+      recipient: transaction.userId,
       type: 'payment_reminder',
       title: '❌ Reservation Cancelled',
       body: `Your ${transaction.type === 'booth_reservation' ? 'booth' : 'session'} reservation has been cancelled.`,
@@ -779,6 +795,8 @@ const handleWebhook = async (req, res, next) => {
         const transaction = transactionId && await Transaction.findById(transactionId);
         if (transaction?.status === 'pending') {
           await paymentService.confirmPayment(paymentIntent.id, transactionId);
+        } else if (transaction?.status !== 'paid') {
+          await paymentService.notifyAdminsUnmatchedPayment(paymentIntent, transaction);
         }
         break;
       }

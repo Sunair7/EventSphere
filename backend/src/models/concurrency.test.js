@@ -219,6 +219,37 @@ async function runRaceTests(t) {
     assert.strictEqual(sent.length, count);
   });
 
+  const Transaction_expire = (tx) => tx.constructor.updateOne({ _id: tx._id }, { expiresAt: new Date(Date.now() - 1000) });
+  await t.test('cancelling or expiring a stale transaction leaves another user\'s booth alone', async (st) => {
+    const { sent, payer, booth, tx, service } = await onSiteSetup(st);
+    const other = id();
+    await Booth.updateOne({ _id: booth._id }, { assignedTo: other, lockedBy: other });
+
+    assert.strictEqual(await service.releaseBoothIfHeld(tx, payer, 'x'), null);
+    await Transaction_expire(tx);
+    await service.handleExpiredTransactions();
+    const stored = await Booth.findById(booth._id);
+    assert.strictEqual(stored.status, 'pending');
+    assert.strictEqual(stored.assignedTo.toString(), other.toString());
+    assert.strictEqual(stored.reservationLocked, true);
+    assert.ok(sent.some((n) => n.recipient.equals(payer) && n.title.includes('Expired')));
+
+    // still released when the transaction's own user holds it
+    const mine = await onSiteSetup(st);
+    assert.ok(await mine.service.releaseBoothIfHeld(mine.tx, mine.payer, 'x'));
+    assert.strictEqual((await Booth.findById(mine.booth._id)).status, 'available');
+  });
+
+  await t.test('a succeeded payment on an expired or cancelled transaction grants nothing and notifies admins', async (st) => {
+    const { sent, booth, tx, service } = await onSiteSetup(st);
+    await tx.cancel('expired');
+    await service.notifyAdminsUnmatchedPayment({ id: 'pi_1', amount: 500 }, tx);
+
+    assert.strictEqual((await Booth.findById(booth._id)).status, 'pending');
+    assert.ok(sent.some((n) => n.recipient === 'admin1' && n.type === 'system' && /refund needed/.test(n.title) && n.body.includes('pi_1') && n.body.includes('5.00')));
+    assert.ok(!sent.some((n) => n.type === 'payment_success'));
+  });
+
   await t.test('addAttendeeIfRoom reports full and stores subdocument defaults', async () => {
     const { _id } = await newSession(1);
     const first = await Session.addAttendeeIfRoom(_id, id());

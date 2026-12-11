@@ -18,7 +18,7 @@ const {
   handleWebhook,
 } = require('../controllers/Payment.controller');
 
-const { protect, authorizeRoles, requireEmailVerified } = require('../middleware/Auth.middleware');
+const { protect, authorizeRoles, requireEmailVerified, requireProfileComplete } = require('../middleware/Auth.middleware');
 
 const router = express.Router();
 
@@ -83,7 +83,9 @@ router.use(protect);
 // Create payment for booth reservation
 router.post(
   '/booth',
+  authorizeRoles('exhibitor'),
   requireEmailVerified,
+  requireProfileComplete,
   createBoothPaymentValidation,
   createBoothPayment
 );
@@ -91,6 +93,7 @@ router.post(
 // Create payment for session registration
 router.post(
   '/session',
+  authorizeRoles('attendee', 'exhibitor'),
   requireEmailVerified,
   createSessionPaymentValidation,
   createSessionPayment

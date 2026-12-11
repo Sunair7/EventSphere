@@ -7,6 +7,7 @@ const Booth = require('../models/Booth');
 const Session = require('../models/Session');
 const User = require('../models/User');
 const ExhibitorProfile = require('../models/Exhibitorprofile');
+const { emitBoothChanged } = require('../utils/boothEvents');
 
 // ─── Payment Service ──────────────────────────────────────────────────────────
 
@@ -105,6 +106,11 @@ class PaymentService {
         throw new Error('Payment requires a valid payment method.');
       }
 
+      if (paymentIntent.status !== 'canceled') {
+        // processing / requires_action / ...: not final. Stay pending; the succeeded webhook settles it.
+        return transaction;
+      }
+
       throw new Error(`Payment failed. Status: ${paymentIntent.status}`);
     } catch (error) {
       console.error('[PaymentService] Confirm error:', error);
@@ -136,13 +142,16 @@ class PaymentService {
       throw new Error('Free transactions do not need on-site payment.');
     }
 
-    // Stay pending (NOT paid) until an admin confirms at the desk. Hold the booth until
-    // the expo starts (or 7 days) so the 15-minute cleanups leave it alone.
+    // Stay pending (NOT paid) until an admin confirms at the desk, which happens during the expo.
+    // Hold until the end of the expo's last day so the 15-minute cleanups leave it alone.
     const Expo = require('../models/Expo');
-    const expo = await Expo.findById(transaction.expoId).select('startDate').lean();
-    const holdUntil = expo?.startDate && expo.startDate > new Date()
-      ? expo.startDate
-      : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const expo = await Expo.findById(transaction.expoId).select('startDate endDate').lean();
+    const day = 24 * 60 * 60 * 1000;
+    const endOfDay = (d) => { const e = new Date(d); e.setHours(23, 59, 59, 999); return e; };
+    let holdUntil = expo?.endDate ? endOfDay(expo.endDate)
+      : expo?.startDate ? new Date(new Date(expo.startDate).getTime() + day)
+      : null;
+    if (!holdUntil || holdUntil <= new Date()) holdUntil = new Date(Date.now() + 7 * day);
 
     transaction.paymentMethod = 'on_site';
     transaction.expiresAt = holdUntil;
@@ -230,6 +239,7 @@ async handlePaymentSuccess(transaction) {
       },
       { new: true },
     );
+    emitBoothChanged(this.io, booth);
     if (!booth) {
       // Late payment (e.g. webhook after the reservation expired): never overwrite another exhibitor's booth.
       console.error(`[Payment] Booth ${referenceId} unavailable after paid reservation (transaction ${transaction._id}).`);
@@ -410,20 +420,48 @@ async handlePaymentSuccess(transaction) {
 
       // Release the booth if it was a booth reservation
       if (transaction.type === 'booth_reservation') {
-        const booth = await Booth.findById(transaction.referenceId);
-        if (booth && booth.status === 'pending') {
-          booth.status = 'available';
-          booth.assignedTo = null;
-          booth.assignedAt = null;
-          booth.reservationLocked = false;
-          booth.reservationExpiresAt = null;
-          booth.lockedBy = null;
-          await booth.save();
-        }
+        await this.releaseBoothIfHeld(transaction, transaction.userId, 'Reservation expired - payment not completed within time limit');
       }
     }
 
     return expired.length;
+  }
+
+  // ── Release a pending booth only if this transaction's user still holds it ──
+  async releaseBoothIfHeld(transaction, actorId, note) {
+    const booth = await Booth.findOneAndUpdate(
+      { _id: transaction.referenceId, status: 'pending', assignedTo: transaction.userId },
+      {
+        $set: {
+          status: 'available',
+          assignedTo: null,
+          assignedAt: null,
+          reservationLocked: false,
+          reservationExpiresAt: null,
+          lockedBy: null,
+        },
+        $push: { history: { status: 'available', userId: actorId, note } },
+      },
+      { new: true },
+    );
+    emitBoothChanged(this.io, booth);
+    return booth;
+  }
+
+  // ── Money arrived for a transaction we can no longer fulfil: never drop it silently ──
+  async notifyAdminsUnmatchedPayment(paymentIntent, transaction) {
+    const admins = await User.find({ role: 'admin', isActive: true }).select('_id').lean();
+    for (const admin of admins) {
+      await this.sendNotification({
+        recipient: admin._id,
+        type: 'system',
+        title: 'Payment received for an expired or cancelled transaction - refund needed',
+        body: `Stripe payment ${paymentIntent.id} of $${(paymentIntent.amount / 100).toFixed(2)} succeeded but ${transaction ? `transaction ${transaction._id} is ${transaction.status}` : 'its transaction was not found'}. Nothing was granted.`,
+        link: transaction ? `/admin/transactions/${transaction._id}` : '/admin/transactions',
+        referenceId: transaction ? transaction._id : null,
+        referenceModel: null,
+      });
+    }
   }
 }
 

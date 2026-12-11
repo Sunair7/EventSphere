@@ -168,11 +168,7 @@ const TransactionSchema = new mongoose.Schema(
 TransactionSchema.index({ userId: 1, status: 1, createdAt: -1 });
 TransactionSchema.index({ referenceId: 1, type: 1 });
 TransactionSchema.index({ expoId: 1, status: 1 });
-// Only auto-delete expired *pending* transactions — paid records must be kept for history
-TransactionSchema.index(
-  { expiresAt: 1 },
-  { expireAfterSeconds: 0, partialFilterExpression: { status: 'pending' } }
-);
+// No TTL index on expiresAt: the cron (handleExpiredTransactions) must see expired pending rows to cancel them and release booths.
 // ✅ REMOVED: TransactionSchema.index({ invoiceNumber: 1 }, { unique: true, sparse: true });
 
 // ─── Virtuals ─────────────────────────────────────────────────────────────────

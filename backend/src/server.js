@@ -282,6 +282,7 @@ const io = new Server(httpServer, {
 
 // Attach io instance to app for controller access
 app.set("io", io);
+global._io = io; // payment.service pushes notifications through it
 
 // Delegate all socket event wiring to dedicated config module
 initSocketHandlers(io);
@@ -334,6 +335,17 @@ const bootstrap = async () => {
     checkProductionEnv();
   }
   await connectDB();
+
+  // shortcut: one-time migration, remove once every environment has started with this code
+  try {
+    const idx = (await mongoose.connection.collection('transactions').indexes())
+      .find((i) => i.key?.expiresAt === 1 && i.expireAfterSeconds !== undefined);
+    if (idx) await mongoose.connection.collection('transactions').dropIndex(idx.name);
+  } catch (err) {
+    if (err.codeName !== 'NamespaceNotFound' && err.codeName !== 'IndexNotFound') {
+      console.error('[DB] Could not drop transactions TTL index:', err.message);
+    }
+  }
 
   // Expire stale pending transactions and booth locks every minute
   setInterval(async () => {

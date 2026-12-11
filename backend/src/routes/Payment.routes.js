@@ -14,6 +14,7 @@ const {
   getTransaction,
   getAllTransactions,
   confirmOnSitePayment,
+  markOnSite,
   handleWebhook,
 } = require('../controllers/Payment.controller');
 
@@ -117,6 +118,13 @@ router.post(
   confirmPendingTransaction
 );
 
+
+// Pay at venue (stays pending until an admin confirms at the desk)
+router.post(
+  '/:transactionId/on-site',
+  getTransactionValidation,
+  markOnSite
+);
 
 // Pay later (keep pending)
 router.post(

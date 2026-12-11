@@ -356,6 +356,10 @@ const confirmPayment = async (req, res, next) => {
       return next(createError(400, `Transaction is already ${transaction.status}.`));
     }
 
+    if (transaction.paymentMethod === 'on_site') {
+      return next(createError(400, 'This is a pay-at-venue transaction; an admin confirms it at the desk.'));
+    }
+
     if (transaction.expiresAt && new Date() > new Date(transaction.expiresAt)) {
       await transaction.cancel('Payment window expired');
       return next(createError(400, 'Transaction has expired. Please start again.'));
@@ -448,6 +452,11 @@ const confirmPendingTransaction = async (req, res, next) => {
 
     if (transaction.status !== 'pending') {
       return next(createError(400, `Cannot confirm when transaction is ${transaction.status}.`));
+    }
+
+    // Pay-at-venue transactions are confirmed only by an admin at the desk.
+    if (transaction.paymentMethod === 'on_site') {
+      return next(createError(400, 'This is a pay-at-venue transaction; an admin confirms it at the desk.'));
     }
 
     if (transaction.expiresAt && new Date() > new Date(transaction.expiresAt)) {
@@ -686,6 +695,32 @@ const getAllTransactions = async (req, res, next) => {
   }
 };
 
+// ── User: choose "pay at venue" (stays pending until an admin confirms) ─────
+const markOnSite = async (req, res, next) => {
+  try {
+    handleValidationErrors(req);
+    const transaction = await Transaction.findById(req.params.transactionId);
+    if (!transaction) return next(createError(404, 'Transaction not found.'));
+    if (transaction.userId.toString() !== req.user._id.toString()) {
+      return next(createError(403, 'You do not have permission to update this transaction.'));
+    }
+    if (transaction.status !== 'pending') {
+      return next(createError(400, `Transaction is already ${transaction.status}.`));
+    }
+
+    const updated = await paymentService.markOnSitePayment(transaction._id, req.user._id).catch((e) => {
+      throw createError(400, e.message);
+    });
+    return res.status(200).json({
+      success: true,
+      message: 'Reserved. Pay at the venue desk - an admin will confirm your payment.',
+      data: updated,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 // ── Admin: Confirm on-site payment ───────────────────────────────────────────
 const confirmOnSitePayment = async (req, res, next) => {
   try {
@@ -701,8 +736,8 @@ const confirmOnSitePayment = async (req, res, next) => {
       return next(createError(400, 'Transaction is not an on-site payment.'));
     }
 
-    if (transaction.status !== 'paid') {
-      return next(createError(400, `Transaction status is ${transaction.status}, not paid.`));
+    if (transaction.status !== 'pending') {
+      return next(createError(409, `Transaction status is ${transaction.status}, not pending.`));
     }
 
     // Confirm on-site payment
@@ -847,6 +882,7 @@ module.exports = {
   getTransaction,
   getAllTransactions,
   confirmOnSitePayment,
+  markOnSite,
   getMyPendingTransactions,
   handleWebhook,
 };

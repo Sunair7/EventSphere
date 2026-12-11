@@ -67,7 +67,15 @@ export default function PaymentModal({
     try {
       // ✅ Confirm (free or after pay-later)
       // If transaction.status is pending, confirm via /payments/confirm-pending (works for booth + session)
-      if (transaction?.status === 'pending') { 
+      if (transaction?.status === 'pending' && paymentMethod === 'on_site' && !isFree) {
+        const { data } = await api.post(`/payments/${transaction._id}/on-site`);
+        toast.success('Reserved. Pay at the venue desk - an admin will confirm your payment.');
+        onSuccess?.(data.data);
+        onClose();
+        return;
+      }
+
+      if (transaction?.status === 'pending') {
         const endpoint = '/payments/confirm-pending';
         const { data } = await api.post(endpoint, {
           transactionId: transaction._id,

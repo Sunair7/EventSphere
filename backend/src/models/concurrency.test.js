@@ -151,6 +151,74 @@ async function runRaceTests(t) {
     assert.ok(!sent.some((n) => n.type === 'payment_success' || n.type === 'booth_confirmed'));
   });
 
+  const onSiteSetup = async (st) => {
+    const Notification = require('./Notification');
+    const User = require('./User');
+    const Transaction = require('./Transaction');
+    require('./Expo');
+    const ExhibitorProfile = require('./Exhibitorprofile');
+    const PaymentService = require('../services/payment.service');
+    const sent = [];
+    st.mock.method(Notification, 'createAndEmit', async (_io, n) => { sent.push(n); });
+    st.mock.method(User, 'find', () => ({ select: () => ({ lean: async () => [{ _id: 'admin1' }] }) }));
+    st.mock.method(User, 'findById', async () => ({ name: 'Payer', role: 'exhibitor' }));
+    st.mock.method(ExhibitorProfile, 'findOne', async () => null);
+
+    const payer = id();
+    const expoId = id();
+    const soon = new Date(Date.now() + 60_000);
+    const booth = await Booth.create({
+      expoId, boothNumber: 'OS1', gridCoordinates: { row: 0, col: 0 },
+      status: 'pending', assignedTo: payer, reservationLocked: true, lockedBy: payer, reservationExpiresAt: soon,
+    });
+    const tx = await Transaction.createPending({
+      userId: payer, type: 'booth_reservation', referenceId: booth._id, referenceModel: 'Booth', expoId, amount: 500,
+    });
+    return { sent, payer, booth, tx, Transaction, service: new PaymentService({ mockMode: true }) };
+  };
+
+  await t.test('pay at venue keeps the transaction pending and holds the booth', async (st) => {
+    const { sent, payer, booth, tx, service } = await onSiteSetup(st);
+    const out = await service.markOnSitePayment(tx._id, payer);
+
+    assert.strictEqual(out.status, 'pending');
+    assert.strictEqual(out.paymentMethod, 'on_site');
+    assert.ok(out.expiresAt - Date.now() > 86_400_000);
+    const stored = await Booth.findById(booth._id);
+    assert.strictEqual(stored.status, 'pending');
+    assert.strictEqual(stored.assignedTo.toString(), payer.toString());
+    assert.strictEqual(stored.reservationLocked, true);
+    assert.ok(stored.reservationExpiresAt - Date.now() > 86_400_000);
+    assert.ok(sent.some((n) => n.recipient === payer && n.title.startsWith('Reserved')));
+    assert.ok(sent.some((n) => n.recipient === 'admin1' && n.title === 'On-site payment pending'));
+    assert.ok(!sent.some((n) => n.type === 'payment_success'));
+    // 15-minute cleanups leave it alone
+    await service.handleExpiredTransactions();
+    await Booth.cleanupExpiredLocks();
+    assert.strictEqual((await Booth.findById(booth._id)).status, 'pending');
+    assert.strictEqual((await out.constructor.findById(tx._id)).status, 'pending');
+  });
+
+  await t.test('admin on-site confirm pays and assigns once; a second confirm is rejected silently', async (st) => {
+    const { sent, payer, booth, tx, Transaction, service } = await onSiteSetup(st);
+    const admin = id();
+    await service.markOnSitePayment(tx._id, payer);
+    sent.length = 0;
+
+    const paid = await service.confirmOnSitePayment(tx._id, admin);
+    assert.strictEqual(paid.status, 'paid');
+    assert.strictEqual(paid.paymentMethod, 'on_site');
+    assert.strictEqual((await Transaction.findById(tx._id)).paidBy.toString(), admin.toString());
+    const stored = await Booth.findById(booth._id);
+    assert.strictEqual(stored.status, 'assigned');
+    assert.strictEqual(stored.assignedTo.toString(), payer.toString());
+
+    const count = sent.length;
+    assert.ok(count > 0);
+    await assert.rejects(service.confirmOnSitePayment(tx._id, admin), /not pending/);
+    assert.strictEqual(sent.length, count);
+  });
+
   await t.test('addAttendeeIfRoom reports full and stores subdocument defaults', async () => {
     const { _id } = await newSession(1);
     const first = await Session.addAttendeeIfRoom(_id, id());

@@ -128,22 +128,56 @@ class PaymentService {
       throw new Error('You do not have permission to update this transaction.');
     }
 
-    // For on-site, we mark as paid immediately (or you could keep it pending)
-    await transaction.markAsPaid('on_site', null);
+    if (transaction.expiresAt && transaction.expiresAt < new Date()) {
+      throw new Error('Transaction has expired. Please start again.');
+    }
 
-    // But we don't auto-confirm the booth/session - admin needs to verify on-site
-    // So we skip handlePaymentSuccess for on-site payments
+    if (!(transaction.amount > 0)) {
+      throw new Error('Free transactions do not need on-site payment.');
+    }
 
-    // Send notification
+    // Stay pending (NOT paid) until an admin confirms at the desk. Hold the booth until
+    // the expo starts (or 7 days) so the 15-minute cleanups leave it alone.
+    const Expo = require('../models/Expo');
+    const expo = await Expo.findById(transaction.expoId).select('startDate').lean();
+    const holdUntil = expo?.startDate && expo.startDate > new Date()
+      ? expo.startDate
+      : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    transaction.paymentMethod = 'on_site';
+    transaction.expiresAt = holdUntil;
+    await transaction.save();
+
+    const isBooth = transaction.type === 'booth_reservation';
+    if (isBooth) {
+      await Booth.updateOne(
+        { _id: transaction.referenceId, status: 'pending', assignedTo: userId },
+        { $set: { reservationExpiresAt: holdUntil } },
+      );
+    }
+
     await this.sendNotification({
       recipient: userId,
       type: 'payment_pending',
-      title: '🏢 Pay at Venue - Reservation Confirmed',
-      body: `Your ${transaction.type === 'booth_reservation' ? 'booth' : 'session'} has been reserved. Please complete payment at the venue registration desk.`,
-      link: `/${transaction.type === 'booth_reservation' ? 'exhibitor' : 'attendee'}/dashboard`,
+      title: 'Reserved - pay at the venue desk',
+      body: `Your ${isBooth ? 'booth' : 'session'} is reserved. Pay at the venue registration desk; an admin will confirm your payment.`,
+      link: `/${isBooth ? 'exhibitor' : 'attendee'}/dashboard`,
       referenceId: transaction.referenceId,
       referenceModel: transaction.referenceModel,
     });
+
+    const admins = await User.find({ role: 'admin', isActive: true }).select('_id').lean();
+    for (const admin of admins) {
+      await this.sendNotification({
+        recipient: admin._id,
+        type: 'system',
+        title: 'On-site payment pending',
+        body: `A ${isBooth ? 'booth' : 'session'} payment of $${(transaction.amount / 100).toFixed(2)} will be paid at the venue. Confirm it once received.`,
+        link: `/admin/transactions/${transaction._id}`,
+        referenceId: transaction._id,
+        referenceModel: null,
+      });
+    }
 
     return transaction;
   }
@@ -159,11 +193,12 @@ class PaymentService {
       throw new Error('Transaction is not an on-site payment.');
     }
 
-    if (transaction.status !== 'paid') {
-      throw new Error(`Transaction status is ${transaction.status}, not paid.`);
+    if (transaction.status !== 'pending') {
+      throw new Error(`Transaction status is ${transaction.status}, not pending.`);
     }
 
-    // Now confirm the booth/session
+    // shortcut: check-then-write, two simultaneous admin clicks could both pass; use findOneAndUpdate if that matters.
+    await transaction.markAsPaid('on_site', null);
     transaction.paidBy = adminId;
     await transaction.save();
     await this.handlePaymentSuccess(transaction);

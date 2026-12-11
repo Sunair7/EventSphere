@@ -303,9 +303,16 @@ function TopBar({ role, onMenuClick, collapsed, onToggleCollapse }) {
   const [showNotifPanel, setShowNotifPanel] = useState(false);
 
   const segment = location.pathname.split("/").filter(Boolean);
-  const rawLabel = segment[segment.length - 1] || "dashboard";
+  const isDetail =
+    segment.length > 1 && /^[a-f0-9]{24}$/i.test(segment[segment.length - 1]);
+  // Detail routes end in an id: title them from the parent ("sessions" -> "Session Details").
+  const rawLabel = isDetail
+    ? segment[segment.length - 2].replace(/s$/, "")
+    : segment[segment.length - 1] || "dashboard";
   const pageTitle =
-    rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1).replace(/-/g, " ");
+    rawLabel.charAt(0).toUpperCase() +
+    rawLabel.slice(1).replace(/-/g, " ") +
+    (isDetail ? " Details" : "");
 
   // ── Notifications ─────────────────────────────────────────────────────
   const { data: notifData } = useQuery({

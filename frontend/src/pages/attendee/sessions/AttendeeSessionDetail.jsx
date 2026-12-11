@@ -239,8 +239,13 @@ export default function AttendeeSessionDetail() {
   });
 
   const [mutatingId, setMutatingId] = useState(null);
-  const { createSessionPayment, showPaymentModal, transaction, setShowPaymentModal } =
-    usePayment();
+  const {
+    createSessionPayment,
+    cancelTransaction,
+    showPaymentModal,
+    transaction,
+    setShowPaymentModal,
+  } = usePayment();
 
   const navigate = useNavigate();
   const loginRedirectState = { from: `${basePath}/sessions/${id}` };
@@ -574,7 +579,7 @@ export default function AttendeeSessionDetail() {
             queryClient.invalidateQueries({ queryKey: ['notifications', 'list'] });
             queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
           }}
-          onCancel={() => setShowPaymentModal(false)}
+          onCancel={() => cancelTransaction.mutate(transaction._id)}
           onPayLater={() => setShowPaymentModal(false)}
         />
       )}

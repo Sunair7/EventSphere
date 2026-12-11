@@ -17,6 +17,8 @@ import api from "@/utils/api";
 import { cn } from "@/utils/cn";
 import FeedbackStars from "@/components/feedback/FeedbackStars";
 import FeedbackForm from "@/components/feedback/FeedbackForm";
+import { usePayment } from "@/hooks/usePayment";
+import PaymentModal from "@/components/payment/PaymentModal";
 
 // ─── Animated Counter ─────────────────────────────────────────────────────────
 function CountUp({ end, duration = 1.2 }) {
@@ -319,7 +321,13 @@ function SessionPreviewCard({
               !isFull ? "btn-secondary" : "border border-outline-variant text-on-surface-variant cursor-not-allowed"
             )}
           >
-            {isFull ? "Session Full" : isMutating ? "Registering…" : "Register Now"}
+            {isFull
+              ? "Session Full"
+              : isMutating
+                ? "Registering…"
+                : session.price > 0
+                  ? `Register $${(session.price / 100).toFixed(2)}`
+                  : "Register Now"}
           </motion.button>
         )}
       </motion.div>
@@ -368,6 +376,7 @@ export default function AttendeeExpoDetail() {
   const { user, isAuth } = useAuth();
   const basePath = user?.role === "attendee" ? "/attendee" : "/events";
   const [mutatingId, setMutatingId] = useState(null);
+  const { createSessionPayment, cancelTransaction, showPaymentModal, transaction, setShowPaymentModal } = usePayment();
 
   // ── Fetch expo ──────────────────────────────────────────────────────────────
   const { data: expo, isLoading: expoLoading, isError } = useQuery({
@@ -435,13 +444,13 @@ export default function AttendeeExpoDetail() {
   // ── Mutations ────────────────────────────────────────────────────────────────
   const registerMutation = useMutation({
     mutationFn: (sessionId) => api.post(`/sessions/${sessionId}/register`),
-    onSuccess: () => { toast.success("Registered successfully! 🎉"); queryClient.invalidateQueries({ queryKey: myRegKey }); queryClient.invalidateQueries({ queryKey: sessionsKey(id) }); setMutatingId(null); },
+    onSuccess: () => { toast.success("Registered successfully! 🎉"); queryClient.invalidateQueries({ queryKey: ["sessions"] }); setMutatingId(null); },
     onError: (err) => { toast.error(err.message || "Failed to register."); setMutatingId(null); },
   });
 
   const unregisterMutation = useMutation({
     mutationFn: (sessionId) => api.delete(`/sessions/${sessionId}/register`),
-    onSuccess: () => { toast.success("Registration cancelled."); queryClient.invalidateQueries({ queryKey: myRegKey }); queryClient.invalidateQueries({ queryKey: sessionsKey(id) }); setMutatingId(null); },
+    onSuccess: () => { toast.success("Registration cancelled."); queryClient.invalidateQueries({ queryKey: ["sessions"] }); setMutatingId(null); },
     onError: (err) => { toast.error(err.message || "Failed to cancel."); setMutatingId(null); },
   });
 
@@ -458,7 +467,15 @@ export default function AttendeeExpoDetail() {
       return;
     }
     setMutatingId(sessionId);
-    if (action === "register") registerMutation.mutate(sessionId);
+    if (action === "register") {
+      const paid = sessionsData?.sessions?.find((s) => s._id === sessionId)?.price > 0;
+      if (paid) {
+        createSessionPayment
+          .mutateAsync({ sessionId, paymentMethod: "mock" })
+          .catch(() => {})
+          .finally(() => setMutatingId(null));
+      } else registerMutation.mutate(sessionId);
+    }
     if (action === "unregister") unregisterMutation.mutate(sessionId);
     if (action === "bookmark") bookmarkMutation.mutate(sessionId);
   };
@@ -674,6 +691,27 @@ export default function AttendeeExpoDetail() {
           </motion.div>
         )}
       </div>
+
+      {showPaymentModal && transaction && (
+        <PaymentModal
+          isOpen={showPaymentModal}
+          onClose={() => setShowPaymentModal(false)}
+          transaction={transaction}
+          type="session"
+          itemName={sessions.find((s) => s._id === String(transaction.referenceId))?.title ?? "Session"}
+          amount={transaction.amount}
+          currency={transaction.currency}
+          expiresAt={transaction.expiresAt}
+          onSuccess={() => {
+            setShowPaymentModal(false);
+            queryClient.invalidateQueries({ queryKey: ["sessions"] });
+            queryClient.invalidateQueries({ queryKey: ["notifications", "list"] });
+            queryClient.invalidateQueries({ queryKey: ["notifications", "unread-count"] });
+          }}
+          onCancel={() => cancelTransaction.mutate(transaction._id)}
+          onPayLater={() => setShowPaymentModal(false)}
+        />
+      )}
     </div>
   );
 }

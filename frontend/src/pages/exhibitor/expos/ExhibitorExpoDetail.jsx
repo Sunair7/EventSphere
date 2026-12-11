@@ -28,6 +28,8 @@ import toast from "react-hot-toast";
 import api from "@/utils/api";
 import { cn } from "@/utils/cn";
 import { useBooth } from "@/hooks/useBooth";
+import { usePayment } from "@/hooks/usePayment";
+import PaymentModal from "@/components/payment/PaymentModal";
 
 // ─── Query keys ───────────────────────────────────────────────────────────────
 const expoKey = (id) => ["expos", "exhibitor", "detail", id];
@@ -163,7 +165,13 @@ function SessionCard({
                 : "border border-outline-variant text-on-surface-variant cursor-not-allowed",
             )}
           >
-            {isFull ? "Fully Booked" : isMutating ? "Processing…" : "Register"}
+            {isFull
+              ? "Fully Booked"
+              : isMutating
+                ? "Processing…"
+                : session.price > 0
+                  ? `Register $${(session.price / 100).toFixed(2)}`
+                  : "Register"}
           </motion.button>
         ))}
     </motion.div>
@@ -416,6 +424,7 @@ export default function ExhibitorExpoDetail() {
   const { id } = useParams();
   const queryClient = useQueryClient();
   const [mutatingId, setMutatingId] = useState(null);
+  const { createSessionPayment, cancelTransaction, showPaymentModal, transaction, setShowPaymentModal } = usePayment();
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [selectedBoothId, setSelectedBoothId] = useState(null);
   const [isCancelling, setIsCancelling] = useState(false);
@@ -486,7 +495,7 @@ export default function ExhibitorExpoDetail() {
     mutationFn: (sid) => api.post(`/sessions/${sid}/register`),
     onSuccess: () => {
       toast.success("Registered for session.", { icon: "✅" });
-      queryClient.invalidateQueries({ queryKey: myRegKey });
+      queryClient.invalidateQueries({ queryKey: ["sessions"] });
       setMutatingId(null);
     },
     onError: (err) => {
@@ -499,7 +508,7 @@ export default function ExhibitorExpoDetail() {
     mutationFn: (sid) => api.delete(`/sessions/${sid}/register`),
     onSuccess: () => {
       toast.success("Registration cancelled.", { icon: "❌" });
-      queryClient.invalidateQueries({ queryKey: myRegKey });
+      queryClient.invalidateQueries({ queryKey: ["sessions"] });
       setMutatingId(null);
     },
     onError: (err) => {
@@ -525,7 +534,15 @@ export default function ExhibitorExpoDetail() {
 
   const handleAction = (sid, action) => {
     setMutatingId(sid);
-    if (action === "register") registerMutation.mutate(sid);
+    if (action === "register") {
+      const paid = sessionsData?.sessions?.find((s) => s._id === sid)?.price > 0;
+      if (paid) {
+        createSessionPayment
+          .mutateAsync({ sessionId: sid, paymentMethod: "mock" })
+          .catch(() => {})
+          .finally(() => setMutatingId(null));
+      } else registerMutation.mutate(sid);
+    }
     if (action === "unregister") unregisterMutation.mutate(sid);
     if (action === "bookmark") bookmarkMutation.mutate(sid);
   };
@@ -923,6 +940,27 @@ export default function ExhibitorExpoDetail() {
             </div>
           </div>
         </div>
+      )}
+
+      {showPaymentModal && transaction && (
+        <PaymentModal
+          isOpen={showPaymentModal}
+          onClose={() => setShowPaymentModal(false)}
+          transaction={transaction}
+          type="session"
+          itemName={sessionsData?.sessions?.find((s) => s._id === String(transaction.referenceId))?.title ?? "Session"}
+          amount={transaction.amount}
+          currency={transaction.currency}
+          expiresAt={transaction.expiresAt}
+          onSuccess={() => {
+            setShowPaymentModal(false);
+            queryClient.invalidateQueries({ queryKey: ["sessions"] });
+            queryClient.invalidateQueries({ queryKey: ["notifications", "list"] });
+            queryClient.invalidateQueries({ queryKey: ["notifications", "unread-count"] });
+          }}
+          onCancel={() => cancelTransaction.mutate(transaction._id)}
+          onPayLater={() => setShowPaymentModal(false)}
+        />
       )}
     </div>
   );

@@ -207,14 +207,29 @@ async handlePaymentSuccess(transaction) {
       }
     }
   } else if (type === 'session_registration') {
-    const session = await Session.findById(referenceId);
-    if (session) {
-      const alreadyRegistered = session.attendees.some(
-        (a) => a.userId.toString() === userId.toString()
+    const seat = await Session.addAttendeeIfRoom(referenceId, userId);
+    if (seat === 'full') {
+      // Paid, but lost the race for the last seat. There is no refund flow, so
+      // keep the seat and tell admins the session is now over capacity.
+      const session = await Session.findOneAndUpdate(
+        { _id: referenceId, 'attendees.userId': { $ne: userId } },
+        { $push: { attendees: { userId } }, $inc: { __v: 1 } },
+        { new: true, projection: { title: 1, maxCapacity: 1, attendees: 1 } },
       );
-      if (!alreadyRegistered) {
-        session.attendees.push({ userId });
-        await session.save();
+      if (session) {
+        console.error(`[Payment] Session ${referenceId} over capacity after paid registration (transaction ${transaction._id}).`);
+        const admins = await User.find({ role: 'admin', isActive: true }).select('_id').lean();
+        for (const admin of admins) {
+          await Notification.createAndEmit(this.io, {
+            recipient: admin._id,
+            type: 'system',
+            title: 'Session over capacity',
+            body: `"${session.title}" now has ${session.attendees.length}/${session.maxCapacity} attendees: a paid registration completed after the last seat was taken. Refund or keep the attendee. Invoice: ${transaction.invoiceNumber}`,
+            link: `/admin/transactions/${transaction._id}`,
+            referenceId: transaction._id,
+            referenceModel: null,
+          });
+        }
       }
     }
   }

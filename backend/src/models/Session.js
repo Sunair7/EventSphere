@@ -365,8 +365,32 @@ SessionSchema.post("findOneAndDelete", async function (doc) {
 //   return this.save();
 // };
 
+// Add a seat in one atomic update: never past maxCapacity, never twice per user.
+// Returns the updated session, or "already" / "full" (or null if no such session).
+SessionSchema.statics.addAttendeeIfRoom = async function (sessionId, userId) {
+  const filter = { _id: sessionId, "attendees.userId": { $ne: userId } };
+  filter.$expr = {
+    $or: [
+      { $not: [{ $gt: ["$maxCapacity", 0] }] }, // no capacity limit
+      { $lt: [{ $size: "$attendees" }, "$maxCapacity"] },
+    ],
+  };
+  // $inc __v so a concurrent save() of a stale copy fails instead of overwriting.
+  const updated = await this.findOneAndUpdate(
+    filter,
+    { $push: { attendees: { userId } }, $inc: { __v: 1 } },
+    { new: true, projection: { attendees: 1 } },
+  );
+  if (updated) return updated;
+  const session = await this.findById(sessionId).select("attendees").lean();
+  if (!session) return null;
+  return session.attendees.some((a) => a.userId.toString() === userId.toString())
+    ? "already"
+    : "full";
+};
+
 // Replace the registerAttendee method with:
-SessionSchema.methods.registerAttendee = function (userId) {
+SessionSchema.methods.registerAttendee = async function (userId) {
   const alreadyRegistered = this.attendees.some(
     (a) => a.userId.toString() === userId.toString(),
   );
@@ -388,8 +412,22 @@ SessionSchema.methods.registerAttendee = function (userId) {
   // If session is paid, we need a paid transaction first
   // The registration will be completed after payment
 
-  this.attendees.push({ userId });
-  return this.save();
+  // The checks above read a possibly stale copy; re-check inside the update.
+  const updated = await this.constructor.addAttendeeIfRoom(this._id, userId);
+  if (!updated) {
+    throw new Error("Session not found.");
+  }
+  if (updated === "already") {
+    throw new Error("You are already registered for this session.");
+  }
+  if (updated === "full") {
+    throw new Error("This session has reached maximum capacity.");
+  }
+
+  // Mirror the stored seats so callers (e.g. spotsRemaining) see the new count.
+  this.attendees = updated.attendees;
+  this.unmarkModified("attendees");
+  return this;
 };
 
 // New method: Check if user can register (for paid sessions)

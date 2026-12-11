@@ -179,6 +179,14 @@ router.delete('/me', async (req, res, next) => {
   }
 });
 
+// Regex-escaped, length-capped match. Non-admins match on name only (matching
+// email would let them probe addresses even when email is not returned).
+const chatSearchMatch = (raw, requester) => {
+  const rx = { $regex: String(raw).trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+  return requester.role === 'admin' ? { $or: [{ name: rx }, { email: rx }] } : { name: rx };
+};
+const chatSearchFields = (requester) => (requester.role === 'admin' ? 'name email role avatar' : 'name role avatar');
+
 // ─── @route   GET /api/v1/users/search ───────────────────────────────────────
 // @access  Authenticated
 // Used by the chat compose dialog to find users to message
@@ -187,8 +195,7 @@ router.get(
   query('q')
     .trim()
     .notEmpty().withMessage('Search query is required.')
-    .isLength({ min: 2, max: 100 }).withMessage('Query must be between 2 and 100 characters.')
-    .escape(),
+    .isLength({ min: 2, max: 100 }).withMessage('Query must be between 2 and 100 characters.'),
   query('role')
     .optional()
     .isIn(['admin', 'exhibitor', 'attendee'])
@@ -199,19 +206,12 @@ router.get(
 
       const { q, role } = req.query;
 
-      const filter = {
-        isActive: true,
-        _id:      { $ne: req.user._id },
-        $or: [
-          { name:  { $regex: q, $options: 'i' } },
-          { email: { $regex: q, $options: 'i' } },
-        ],
-      };
+      const filter = { isActive: true, _id: { $ne: req.user._id }, ...chatSearchMatch(q, req.user) };
 
       if (role) filter.role = role;
 
       const users = await User.find(filter)
-        .select('name email role avatar')
+        .select(chatSearchFields(req.user))
         .limit(15)
         .lean();
 
@@ -230,28 +230,20 @@ router.get(
   query('search')
     .trim()
     .notEmpty().withMessage('Search query is required.')
-    .isLength({ min: 1, max: 100 }).withMessage('Search must be between 1 and 100 characters.')
-    .escape(),
+    .isLength({ min: 1, max: 100 }).withMessage('Search must be between 1 and 100 characters.'),
   async (req, res, next) => {
     try {
       if (handleValidationErrors(req, next)) return;
 
       const { search } = req.query;
-      const limit = Math.min(20, parseInt(req.query.limit) || 12);
+      const limit = Math.min(20, Math.max(1, parseInt(req.query.limit) || 12));
 
       // Build safe filter - only active users, exclude self
-      const filter = {
-        isActive: true,
-        _id: { $ne: req.user._id },
-        $or: [
-          { name: { $regex: search.trim(), $options: 'i' } },
-          { email: { $regex: search.trim(), $options: 'i' } },
-        ],
-      };
+      const filter = { isActive: true, _id: { $ne: req.user._id }, ...chatSearchMatch(search, req.user) };
 
-      // Only return public, non-sensitive fields needed for chat
+      // Only return public fields needed for chat; email is admin-only
       const users = await User.find(filter)
-        .select('name email role avatar') // Minimal fields only
+        .select(chatSearchFields(req.user))
         .limit(limit)
         .lean();
 

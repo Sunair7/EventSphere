@@ -46,10 +46,14 @@ const protect = async (req, _res, next) => {
     }
 
     const User = getUserModel();
-    const user = await User.findById(payload.id).select('-password').lean();
+    const user = await User.findById(payload.id).select('-password +passwordChangedAt').lean();
 
     if (!user) {
       return next(createError(401, 'Account associated with this token no longer exists.'));
+    }
+
+    if (user.passwordChangedAt && Math.floor(user.passwordChangedAt.getTime() / 1000) > payload.iat) {
+      return next(createError(401, 'Password was changed. Please log in again.'));
     }
 
     // 🔑 ADD THIS CHECK:
@@ -228,6 +232,9 @@ const signRefreshToken = (payload) =>
     algorithm: 'HS256',
   });
 
+// A refresh token is only valid while its version matches the user's.
+const isRefreshTokenCurrent = (payload, user) => (payload.tv ?? 0) === (user.tokenVersion ?? 0);
+
 // ─── Cookie Setter ────────────────────────────────────────────────────────────
 // Applies the refresh token into a hardened HttpOnly cookie.
 const setRefreshTokenCookie = (res, token) => {
@@ -259,6 +266,7 @@ module.exports = {
   requireEmailVerified,
   signAccessToken,
   signRefreshToken,
+  isRefreshTokenCurrent,
   setRefreshTokenCookie,
   clearRefreshTokenCookie,
 };

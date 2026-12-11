@@ -8,6 +8,7 @@ const {
   signRefreshToken,
   setRefreshTokenCookie,
   clearRefreshTokenCookie,
+  isRefreshTokenCurrent,
 } = require('../middleware/Auth.middleware');
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -35,10 +36,16 @@ const buildTokenPayload = (user) => ({
   email: user.email,
 });
 
+// Atomically revokes every outstanding refresh token; keeps the in-memory doc in sync.
+const bumpTokenVersion = async (user) => {
+  const updated = await User.findByIdAndUpdate(user._id, { $inc: { tokenVersion: 1 } }, { new: true }).select('tokenVersion');
+  user.tokenVersion = updated.tokenVersion;
+};
+
 const issueTokenPair = (user, res) => {
   const payload      = buildTokenPayload(user);
   const accessToken  = signAccessToken(payload);
-  const refreshToken = signRefreshToken(payload);
+  const refreshToken = signRefreshToken({ ...payload, tv: user.tokenVersion ?? 0 });
   setRefreshTokenCookie(res, refreshToken);
   return accessToken;
 };
@@ -65,6 +72,15 @@ const register = async (req, res, next) => {
       // Don't reveal if account exists - just say check your email
       // If the account exists and is unverified, resend verification
       if (!existingUser.isEmailVerified) {
+        // Stored password is left untouched; only a fresh verification link is sent.
+        try {
+          const unverified = await User.findById(existingUser._id);
+          const token = unverified.createEmailVerificationToken();
+          await unverified.save({ validateBeforeSave: false });
+          await sendVerificationEmail({ to: unverified.email, name: unverified.name, token });
+        } catch (emailErr) {
+          console.error('Failed to resend verification email:', emailErr.message);
+        }
         // Silently return success to prevent enumeration
         return res.status(201).json({
           success: true,
@@ -108,6 +124,7 @@ const register = async (req, res, next) => {
       data: {
         accessToken,
         user: {
+          _id:               user._id,
           id:                user._id,
           name:              user.name,
           email:             user.email,
@@ -176,13 +193,14 @@ const login = async (req, res, next) => {
       data: {
         accessToken,
         user: {
+          _id:               user._id,
           id:                user._id,
           name:              user.name,
           email:             user.email,
           role:              user.role,
           profileIsComplete: user.profileIsComplete,
           isEmailVerified:   user.isEmailVerified,
-          lastLoginAt:       user.lastLoginAt,
+          lastLoginAt:      user.lastLoginAt,
         },
       },
     });
@@ -205,6 +223,11 @@ const refreshToken = async (req, res, next) => {
       return next(createError(401, 'Account not found or inactive. Please log in again.'));
     }
 
+    if (!isRefreshTokenCurrent(req.refreshTokenPayload, user)) {
+      clearRefreshTokenCookie(res);
+      return next(createError(401, 'Session has been revoked. Please log in again.'));
+    }
+
     // Rotate token pair on every refresh
     const accessToken = issueTokenPair(user, res);
 
@@ -220,8 +243,10 @@ const refreshToken = async (req, res, next) => {
 
 // ─── @route   POST /api/v1/auth/logout ───────────────────────────────────────
 // @access  Private
-const logout = (_req, res, next) => {
+const logout = async (req, res, next) => {
   try {
+    // shortcut: logs out every device of this user; per-device logout needs a refresh-token store
+    await User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } });
     clearRefreshTokenCookie(res);
     return res.status(200).json({
       success: true,
@@ -317,6 +342,7 @@ const resetPassword = async (req, res, next) => {
     user.lockedUntil            = undefined;
 
     await user.save();
+    await bumpTokenVersion(user);
 
     // Immediately issue a new token pair so the user is logged in post-reset
     const accessToken = issueTokenPair(user, res);
@@ -428,6 +454,7 @@ const changePassword = async (req, res, next) => {
 
     user.password = newPassword;
     await user.save();
+    await bumpTokenVersion(user);
 
     // Rotate tokens so all existing sessions are invalidated
     clearRefreshTokenCookie(res);

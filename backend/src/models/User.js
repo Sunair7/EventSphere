@@ -98,6 +98,12 @@ const UserSchema = new mongoose.Schema(
       select: false,
     },
 
+    // Bumped on logout / password change; refresh tokens carry it and must match.
+    tokenVersion: {
+      type:    Number,
+      default: 0,
+    },
+
     lastLoginAt: {
       type:   Date,
       default: null,

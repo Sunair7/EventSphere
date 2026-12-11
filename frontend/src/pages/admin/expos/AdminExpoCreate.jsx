@@ -341,7 +341,7 @@ export default function AdminExpoCreate() {
         boothWidth:  Number(values.boothWidth  || 3),
         boothHeight: Number(values.boothHeight || 3),
       },
-      boothPrice: values.boothPrice !== undefined ? Number(values.boothPrice) : 0,
+      boothPrice: values.boothPrice !== undefined ? Math.round(Number(values.boothPrice) * 100) : 0,
       tags,
       maxAttendees: values.maxAttendees || undefined,
       isPublic:     values.isPublic,

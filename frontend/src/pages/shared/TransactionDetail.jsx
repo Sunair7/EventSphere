@@ -1,5 +1,6 @@
 import { useParams, Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -30,6 +31,16 @@ export default function TransactionDetail() {
       return data.data;
     },
     retry: false,
+  });
+
+  const queryClient = useQueryClient();
+  const confirmOnSite = useMutation({
+    mutationFn: () => api.post(`/payments/admin/${id}/confirm-on-site`),
+    onSuccess: () => {
+      toast.success('Payment confirmed');
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    },
+    onError: (err) => toast.error(err?.message || 'Failed to confirm payment'),
   });
 
   const statusConfig = {
@@ -171,7 +182,7 @@ export default function TransactionDetail() {
           <div>
             <p className="font-mono text-label-sm text-on-surface-variant">Payment Method</p>
             <p className="text-body-md font-medium text-on-surface capitalize">
-              {transaction.paymentMethod || 'Not specified'}
+              {transaction.paymentMethod?.replace(/_/g, ' ') || 'Not specified'}
             </p>
           </div>
 
@@ -207,6 +218,22 @@ export default function TransactionDetail() {
             </div>
           )}
         </div>
+
+        {user?.role === 'admin' && transaction.status === 'pending' && transaction.paymentMethod === 'on_site' && (
+          <>
+            <div className="divider" />
+            <button
+              type="button"
+              className="btn-primary btn-sm"
+              disabled={confirmOnSite.isPending}
+              onClick={() => {
+                if (window.confirm('Mark this payment as received at the venue?')) confirmOnSite.mutate();
+              }}
+            >
+              {confirmOnSite.isPending ? 'Confirming...' : 'Confirm on-site payment'}
+            </button>
+          </>
+        )}
 
         {transaction.cancellationReason && (
           <>

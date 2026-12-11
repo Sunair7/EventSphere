@@ -26,6 +26,7 @@ import {
   Building2,
   Ticket,
   BookOpen,
+  Receipt,
   UserCircle,
   ShieldCheck,
   Compass,
@@ -50,6 +51,7 @@ const NAV_CONFIG = {
     { label: "Feedback", path: "/admin/feedback", icon: BarChart3, tutorialClass: "feedback-tab" }, // ✅ ADDED feedback-tab
     { label: "Messages", path: "/admin/messages", icon: MessageSquare },
     { label: "Analytics", path: "/admin/analytics", icon: BarChart3 },
+    { label: "Transactions", path: "/admin/transactions", icon: Receipt },
     { label: "Settings", path: "/admin/settings", icon: Settings },
   ],
   exhibitor: [

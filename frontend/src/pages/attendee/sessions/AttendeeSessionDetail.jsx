@@ -26,6 +26,8 @@ import api from '@/utils/api';
 import { cn } from '@/utils/cn';
 import { useAuth } from '@/context/AuthContext';
 import FeedbackForm from '@/components/feedback/FeedbackForm';
+import { usePayment } from '@/hooks/usePayment';
+import PaymentModal from '@/components/payment/PaymentModal';
 
 // ── Small helpers ────────────────────────────────────────────────────────
 
@@ -300,6 +302,8 @@ export default function AttendeeSessionDetail() {
   });
 
   const [mutatingId, setMutatingId] = useState(null);
+  const { createSessionPayment, showPaymentModal, transaction, setShowPaymentModal } =
+    usePayment();
 
   const navigate = useNavigate();
   const loginRedirectState = { from: `${basePath}/sessions/${id}` };
@@ -311,6 +315,13 @@ export default function AttendeeSessionDetail() {
       return;
     }
     setMutatingId(id);
+    if (session?.price > 0) {
+      createSessionPayment
+        .mutateAsync({ sessionId: id, paymentMethod: 'mock' })
+        .catch(() => {})
+        .finally(() => setMutatingId(null));
+      return;
+    }
     registerMutation.mutate(id, { onSettled: () => setMutatingId(null) });
   };
 
@@ -466,7 +477,11 @@ export default function AttendeeSessionDetail() {
                       ) : (
                         <CheckCircle2 size={16} />
                       )}
-                      {isFull ? 'Session Full' : 'Register'}
+                      {isFull
+                        ? 'Session Full'
+                        : session.price > 0
+                          ? `Register $${(session.price / 100).toFixed(2)}`
+                          : 'Register'}
                     </button>
                   )}
 
@@ -592,6 +607,29 @@ export default function AttendeeSessionDetail() {
             </AnimatePresence>
           </div>
         </>
+      )}
+
+      {showPaymentModal && transaction && session && (
+        <PaymentModal
+          isOpen={showPaymentModal}
+          onClose={() => setShowPaymentModal(false)}
+          transaction={transaction}
+          type="session"
+          itemName={session.title}
+          amount={transaction.amount}
+          currency={transaction.currency}
+          expiresAt={transaction.expiresAt}
+          onSuccess={() => {
+            setShowPaymentModal(false);
+            queryClient.invalidateQueries({ queryKey: ['sessions', 'me', 'registrations'] });
+            queryClient.invalidateQueries({ queryKey: ['sessions', 'me', 'bookmarks'] });
+            queryClient.invalidateQueries({ queryKey: expoKey });
+            queryClient.invalidateQueries({ queryKey: ['notifications', 'list'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+          }}
+          onCancel={() => setShowPaymentModal(false)}
+          onPayLater={() => setShowPaymentModal(false)}
+        />
       )}
     </div>
   );

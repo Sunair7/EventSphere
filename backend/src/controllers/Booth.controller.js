@@ -618,12 +618,44 @@ const releaseBooth = async (req, res, next) => {
       return next(createError(400, 'Booth is already available.'));
     }
 
+    const previousHolder = booth.assignedTo;
     await booth.release(adminId, note || 'Force-released by admin');
+
+    let refund = null;
+    if (previousHolder) {
+      const ExhibitorProfile = require('../models/Exhibitorprofile');
+      const Notification = require('../models/Notification');
+      const Transaction = require('../models/Transaction');
+
+      await ExhibitorProfile.updateOne(
+        { userId: previousHolder },
+        { $pull: { assignedBooths: { boothId: booth._id } } }
+      );
+
+      const paidTx = await Transaction.findOne({
+        userId: previousHolder,
+        type: 'booth_reservation',
+        referenceId: booth._id,
+        status: 'paid',
+      });
+      if (paidTx) refund = { refundNeeded: true, transactionId: paidTx._id, invoiceNumber: paidTx.invoiceNumber };
+
+      await Notification.createAndEmit(req.app.get('io'), {
+        recipient: previousHolder,
+        type: 'booth_released',
+        title: 'Booth released',
+        body: `Booth ${booth.boothNumber} was released by an admin.${note ? ` Reason: ${String(note).slice(0, 250)}.` : ''} If you paid for it, an admin will arrange a refund.`,
+        link: `/exhibitor/expos/${booth.expoId}/floor-plan`,
+        referenceId: booth._id,
+        referenceModel: 'Booth',
+      });
+    }
 
     return res.status(200).json({
       success: true,
       message: 'Booth released successfully.',
       data: booth,
+      ...(refund || {}),
     });
   } catch (err) {
     return next(err);

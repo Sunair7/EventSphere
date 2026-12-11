@@ -15,17 +15,17 @@ const { checkProductionEnv } = require("./config/envCheck");
 const mongoSanitize = require('express-mongo-sanitize');
 
 // ─── Route Imports ───────────────────────────────────────────────────────────
-const authRoutes = require("./routes/auth.routes");
-const userRoutes = require("./routes/user.routes");
-const expoRoutes = require("./routes/expo.routes");
-const boothRoutes = require("./routes/booth.routes");
-const sessionRoutes = require("./routes/session.routes");
-const exhibitorRoutes = require("./routes/exhibitor.routes");
-const messageRoutes = require("./routes/message.routes");
-const analyticsRoutes = require("./routes/analytics.routes");
-const notificationRoutes = require('./routes/notification.routes');
-const paymentRoutes = require('./routes/payment.routes');
-const feedbackRoutes = require('./routes/feedback.routes');
+const authRoutes = require("./routes/Auth.routes");
+const userRoutes = require("./routes/User.routes");
+const expoRoutes = require("./routes/Expo.routes");
+const boothRoutes = require("./routes/Booth.routes");
+const sessionRoutes = require("./routes/Session.routes");
+const exhibitorRoutes = require("./routes/Exhibitor.routes");
+const messageRoutes = require("./routes/Message.routes");
+const analyticsRoutes = require("./routes/Analytics.routes");
+const notificationRoutes = require('./routes/Notification.routes');
+const paymentRoutes = require('./routes/Payment.routes');
+const feedbackRoutes = require('./routes/Feedback.routes');
 
 // ─── Socket Handler Import ────────────────────────────────────────────────────
 const initSocketHandlers = require("./config/Socket");

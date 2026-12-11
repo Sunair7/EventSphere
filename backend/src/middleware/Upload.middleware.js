@@ -2,7 +2,7 @@
 
 const multer            = require('multer');
 const { CloudinaryStorage } = require('multer-storage-cloudinary');
-const cloudinary        = require('../config/cloudinary');
+const cloudinary        = require('../config/Cloudinary');
 
 // ─── Allowed MIME types ───────────────────────────────────────────────────────
 const ALLOWED_IMAGE_TYPES = [

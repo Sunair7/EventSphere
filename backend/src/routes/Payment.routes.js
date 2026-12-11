@@ -15,7 +15,7 @@ const {
   getAllTransactions,
   confirmOnSitePayment,
   handleWebhook,
-} = require('../controllers/payment.controller');
+} = require('../controllers/Payment.controller');
 
 const { protect, authorizeRoles, requireEmailVerified } = require('../middleware/Auth.middleware');
 

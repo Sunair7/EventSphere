@@ -24,7 +24,7 @@ const {
   uploadExpoBanner,
   uploadExpoGallery,
   handleMulterError, 
-} = require("../middleware/upload.middleware"); // ← Add
+} = require("../middleware/Upload.middleware"); // ← Add
 
 const {
   protect,

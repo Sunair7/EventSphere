@@ -9,7 +9,7 @@ const {
   getExhibitorAnalytics,
   getSessionAnalytics,
   getUserAnalytics,
-} = require('../controllers/analytics.controller');
+} = require('../controllers/Analytics.controller');
 
 const {
   protect,

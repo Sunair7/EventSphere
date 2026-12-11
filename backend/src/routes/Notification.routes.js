@@ -9,7 +9,7 @@ const {
   markAsRead,
   markAllAsRead,
   deleteNotification,
-} = require('../controllers/notification.controller');
+} = require('../controllers/Notification.controller');
 
 const { protect } = require('../middleware/Auth.middleware');
 

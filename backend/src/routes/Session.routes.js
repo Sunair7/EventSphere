@@ -19,7 +19,7 @@ const {
   getExpoSchedule,
   getSessionAttendees,
   getMySpeakingSessions,
-} = require("../controllers/session.controller");
+} = require("../controllers/Session.controller");
 
 const {
   protect,

@@ -15,7 +15,7 @@ const {
   rejectFeedback,
   getExhibitorFeedback,
   getAllFeedback,
-} = require('../controllers/feedback.controller');
+} = require('../controllers/Feedback.controller');
 const {
   protect,
   authorizeRoles,

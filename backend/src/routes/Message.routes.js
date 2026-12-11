@@ -12,7 +12,7 @@ const {
   deleteMessage,
   getExpoMessageStats,
   getAllConversations,
-} = require('../controllers/message.controller');
+} = require('../controllers/Message.controller');
 
 const {
   protect,

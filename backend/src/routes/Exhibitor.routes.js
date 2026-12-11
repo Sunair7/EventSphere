@@ -17,7 +17,7 @@ const {
   uploadDocument,
   deleteDocument,
   reviewDocument,
-} = require('../controllers/exhibitor.controller');
+} = require('../controllers/Exhibitor.controller');
 
 const {
   protect,

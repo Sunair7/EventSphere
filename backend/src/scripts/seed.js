@@ -8,7 +8,7 @@ const argon2   = require('argon2');
 const User             = require('../models/User');
 const Expo             = require('../models/Expo');
 const Booth            = require('../models/Booth');
-const ExhibitorProfile = require('../models/ExhibitorProfile');
+const ExhibitorProfile = require('../models/Exhibitorprofile');
 const Session          = require('../models/Session');
 const Message          = require('../models/Message');
 

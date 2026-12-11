@@ -608,8 +608,6 @@ function RevenuePanel() {
     }))
     .filter((r) => Number.isFinite(r.value) && r.value >= 0);
 
-  const showNoRevenueBreakdown = !revenueRows.length;
-
 
   // Backend stores money fields as cents.
   const fmtCurrency = (amount) => {

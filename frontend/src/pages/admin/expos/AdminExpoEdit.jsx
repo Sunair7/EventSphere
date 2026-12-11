@@ -7,7 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion }                          from 'framer-motion';
 import {
   ArrowLeft, Save, CalendarDays,
-  MapPin, Info, Tag, X, Plus,
+  MapPin, Info, X, Plus,
   AlertCircle, Image, Upload, Loader2, Trash2,
   DollarSign,
 } from 'lucide-react';

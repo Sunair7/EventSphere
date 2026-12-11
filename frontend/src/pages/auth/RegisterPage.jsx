@@ -6,7 +6,7 @@ import { z }                 from 'zod';
 import { motion }            from 'framer-motion';
 import {
   Eye, EyeOff, UserPlus, CalendarDays, AlertCircle,
-  Building2, Ticket, ShieldCheck,
+  Building2, Ticket,
 } from 'lucide-react';
 import { useAuth }           from '@/context/AuthContext';
 import { cn }                from '@/utils/cn';

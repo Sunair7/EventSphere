@@ -799,7 +799,7 @@ export default function AdminDashboard() {
                     bg: "bg-error-container/30",
                     dot: "bg-error",
                   },
-                ].map(({ status, label, icon: Icon, color, bg, dot }, i) => {
+                ].map(({ status, label, icon: Icon, color, bg }, i) => {
                   const count = data?.expos?.[status] ?? 0;
                   return (
                     <motion.div

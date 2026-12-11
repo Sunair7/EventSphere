@@ -25,7 +25,7 @@ export default function FeedbackStars({
     onChange?.(newRating === rating ? 0 : newRating);
   };
 
-  const handleHover = (index) => {
+  const handleHover = () => {
     if (!interactive || readonly) return;
     // Optional: hover effect
   };

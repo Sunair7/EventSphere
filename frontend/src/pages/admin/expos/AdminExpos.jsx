@@ -4,10 +4,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence }        from 'framer-motion';
 import {
   Plus, Search, Calendar, MapPin, LayoutGrid,
-  BookOpen, MoreVertical, Edit2, Trash2,
+  MoreVertical, Edit2, Trash2,
   Eye, Send, X, AlertCircle, RefreshCw,
   ChevronLeft, ChevronRight, Image, Sparkles,
-  Clock, Globe, Lock,
+  Lock,
 } from 'lucide-react';
 import { format }                         from 'date-fns';
 import toast                              from 'react-hot-toast';

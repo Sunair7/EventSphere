@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -378,7 +378,6 @@ function GridSkeleton() {
 export default function ExhibitorFloorPlan() {
 
   const { id: expoId } = useParams();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { joinExpoFloorPlan, leaveExpoFloorPlan, onBoothEvent } = useSocket();
@@ -512,10 +511,6 @@ export default function ExhibitorFloorPlan() {
       }, {}),
     [booths],
   );
-
-  const handleSelect = useCallback((booth) => {
-    setSelected((prev) => (prev?._id === booth._id ? null : booth));
-  }, []);
 
   const handleReserveSuccess = () => setSelected(null);
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Outlet,
   NavLink,
@@ -11,7 +11,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard,
   CalendarDays,
-  MapPin,
   Bell,
   Users,
   MessageSquare,
@@ -28,7 +27,6 @@ import {
   BookOpen,
   Receipt,
   UserCircle,
-  ShieldCheck,
   Compass,
 } from "lucide-react";
 
@@ -104,7 +102,6 @@ function Sidebar({
   const { data: unreadData } = useUnreadCount();
   const unreadCount = unreadData?.data?.unreadCount || 0;
   const location = useLocation();
-  const navigate = useNavigate();
   const navItems = NAV_CONFIG[role] || [];
 
   const handleLogout = async () => {

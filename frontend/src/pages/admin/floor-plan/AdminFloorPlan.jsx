@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
@@ -7,7 +7,6 @@ import {
   ZoomIn,
   ZoomOut,
   RefreshCw,
-  CheckCircle2,
   XCircle,
   RotateCcw,
   User,
@@ -138,13 +137,10 @@ function BoothCell({ booth, selected, onClick, scale }) {
 function BoothDetailPanel({
   booth,
   onClose,
-  onApprove,
   onReject,
   onRelease,
   isMutating,
 }) {
-  const cfg = STATUS_CONFIG[booth.status] || STATUS_CONFIG.available;
-
   return (
     <motion.aside
       initial={{ opacity: 0, x: 24 }}
@@ -428,11 +424,6 @@ export default function AdminFloorPlan() {
   const booths = data?.booths || [];
   const summary = data?.summary || {};
   const config = expo?.floorPlanConfig || {};
-
-  const filteredBooths =
-    statusFilter === "all"
-      ? booths
-      : booths.filter((b) => b.status === statusFilter);
 
   // Build grid map: key = "row-col" → booth
   const gridMap = booths.reduce((acc, b) => {

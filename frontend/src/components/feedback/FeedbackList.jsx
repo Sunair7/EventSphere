@@ -1,9 +1,7 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { MessageSquare, Star, AlertCircle } from "lucide-react";
+import { MessageSquare, Star } from "lucide-react";
 import { cn } from "@/utils/cn";
 import FeedbackCard from "./FeedbackCard";
-import FeedbackStars from "./FeedbackStars";
 
 export default function FeedbackList({
   feedback = [],

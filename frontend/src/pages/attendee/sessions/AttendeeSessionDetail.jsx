@@ -162,33 +162,6 @@ function SpeakerChip({ speaker }) {
   );
 }
 
-// ── Capacity ───────────────────────────────────────────────────────────
-
-function CapacityBar({ registered, capacity }) {
-  if (!capacity) return null;
-  const pct = Math.min(100, Math.round((registered / capacity) * 100));
-  const tone = pct >= 100 ? 'bg-error' : pct >= 80 ? 'bg-warning' : 'bg-success';
-
-  return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between">
-        <span className="text-body-sm text-on-surface-variant">Seats filled</span>
-        <span className="font-mono text-body-sm font-semibold text-on-surface">
-          {registered.toLocaleString()} / {capacity.toLocaleString()} · {pct}%
-        </span>
-      </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-container-highest">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.9, ease: 'easeOut' }}
-          className={cn('h-full rounded-full', tone)}
-        />
-      </div>
-    </div>
-  );
-}
-
 // ── Page ───────────────────────────────────────────────────────────────
 
 export default function AttendeeSessionDetail() {

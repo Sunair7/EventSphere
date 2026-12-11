@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,7 +14,6 @@ import {
   Clock,
   XCircle,
   ShieldCheck,
-  AlertCircle,
   Save,
   Plus,
   ExternalLink,
@@ -512,8 +511,7 @@ export default function ExhibitorProfile() {
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting, isDirty },
-    reset,
+    formState: { errors, isDirty },
   } = useForm({
     resolver: zodResolver(profileSchema),
     values: profile
@@ -795,7 +793,7 @@ export default function ExhibitorProfile() {
                         const event = { target: { name: "logo", value: url } };
                         register("logo").onChange(event);
                         toast.success("Logo uploaded!");
-                      } catch (err) {
+                      } catch {
                         toast.error("Upload failed.");
                       } finally {
                         setUploadingLogo(false);
@@ -851,7 +849,7 @@ export default function ExhibitorProfile() {
                         };
                         register("bannerImage").onChange(event);
                         toast.success("Banner uploaded!");
-                      } catch (err) {
+                      } catch {
                         toast.error("Upload failed.");
                       } finally {
                         setUploadingBanner(false);

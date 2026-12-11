@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import toast              from 'react-hot-toast';
 
@@ -31,7 +31,7 @@ export function AuthProvider({ children }) {
 
   const [user,          setUser]          = useState(null);
   const [isLoading,     setIsLoading]     = useState(true);  // true on mount (hydration)
-  const [isRefreshing,  setIsRefreshing]  = useState(false);
+  const [isRefreshing] = useState(false);
 
   const refreshTimerRef = useRef(null);
 

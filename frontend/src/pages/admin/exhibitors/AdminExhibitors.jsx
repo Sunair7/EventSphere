@@ -90,7 +90,6 @@ function StatCardSkeleton() {
 
 // ─── Confirm modal ────────────────────────────────────────────────────────────
 function ConfirmModal({ action, exhibitor, onConfirm, onCancel, isMutating }) {
-  const isApprove = action === 'approve';
   const isReject  = action === 'reject';
   const isSuspend = action === 'suspend';
 

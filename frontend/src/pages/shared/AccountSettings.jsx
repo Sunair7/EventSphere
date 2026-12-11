@@ -206,7 +206,7 @@ function DeactivateModal({ onConfirm, onCancel, isLoading }) {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function AccountSettings() {
-  const { user, updateUser, refreshUser, logout } = useAuth();
+  const { user, updateUser, logout } = useAuth();
   const [showDeactivateModal, setShowDeactivateModal] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const avatarInputRef = useRef(null);
@@ -272,7 +272,7 @@ export default function AccountSettings() {
 
       setValue('avatar', data.secure_url, { shouldDirty: true });
       toast.success('Avatar uploaded! Save to apply.');
-    } catch (err) {
+    } catch {
       toast.error('Upload failed. Please try again.');
     } finally {
       setUploadingAvatar(false);

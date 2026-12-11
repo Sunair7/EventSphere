@@ -362,7 +362,7 @@ export default function AdminExpoCreate() {
       }
       
       navigate(`/admin/expos/${expo._id}`);
-    } catch (error) {
+    } catch {
       // Error handling is managed by createMutation's onError
     }
   };

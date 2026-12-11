@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
@@ -20,7 +20,6 @@ import {
   Image,
   Sparkles,
   Users,
-  Tag,
 } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import api from "@/utils/api";
@@ -85,7 +84,6 @@ function BoothSummary({ expoId }) {
   const available = data?.available ?? 0;
   const pending = data?.pending ?? 0;
   const assigned = data?.assigned ?? 0;
-  const total = data?.total ?? available + pending + assigned;
 
   return (
     <div className="grid grid-cols-3 gap-2">

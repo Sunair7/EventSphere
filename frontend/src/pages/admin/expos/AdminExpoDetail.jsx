@@ -6,7 +6,7 @@ import {
   ArrowLeft, Edit2, LayoutGrid, BookOpen,
   Building2, CalendarDays, MapPin, Users,
   Send, XCircle, Trash2, BarChart3,
-  CheckCircle2, Clock, AlertCircle, RefreshCw,
+  CheckCircle2, AlertCircle, RefreshCw,
   ExternalLink, Tag, Globe, Lock, Image,
   Upload, X, Loader2, ChevronLeft, ChevronRight,
   Sparkles, DollarSign,
@@ -31,7 +31,7 @@ const STATUS_BADGE = {
 };
 
 // ─── Field component for metadata display ─────────────────────────────────────
-function Field({ label, value, icon: Icon, className }) {
+function Field({ value, icon: Icon, className }) {
   return (
     <div className={cn("flex items-center gap-2 text-body-sm text-on-surface-variant", className)}>
       <Icon size={15} className="text-secondary shrink-0" />
@@ -387,7 +387,7 @@ function StatCard({ icon: Icon, iconBg, iconFg, label, value, sub, to }) {
 }
 
 // ─── Confirm modal ────────────────────────────────────────────────────────────
-function ConfirmModal({ action, title, body, onConfirm, onCancel, isLoading,
+function ConfirmModal({ title, body, onConfirm, onCancel, isLoading,
                         confirmLabel, confirmClass, icon: Icon, iconBg, iconFg }) {
   return (
     <div className="modal-overlay" role="dialog" aria-modal="true">

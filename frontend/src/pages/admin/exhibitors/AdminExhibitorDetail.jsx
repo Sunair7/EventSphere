@@ -1,13 +1,13 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { motion, AnimatePresence, useInView } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft, Building2, FileText, LayoutGrid,
   CheckCircle2, XCircle, Ban, Clock, ShieldCheck,
   ExternalLink, User, Globe,
-  Mail, Phone, Briefcase, AlertCircle, ChevronDown,
-  ChevronUp, RefreshCw, Sparkles, Star,
+  Mail, Phone, AlertCircle, ChevronDown,
+  ChevronUp, RefreshCw, Sparkles,
 } from 'lucide-react';
 import { FaLinkedin, FaXTwitter } from 'react-icons/fa6';
 import { format } from 'date-fns';
@@ -17,28 +17,6 @@ import { cn } from '@/utils/cn';
 
 // ─── Query key ────────────────────────────────────────────────────────────────
 const profileKey = (id) => ['admin', 'exhibitors', id];
-
-// ─── Animated Counter ─────────────────────────────────────────────────────────
-function CountUp({ end, duration = 1 }) {
-  const [display, setDisplay] = useState(0);
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true });
-
-  useEffect(() => {
-    if (!inView || !end) return;
-    let startTime;
-    const step = (timestamp) => {
-      if (!startTime) startTime = timestamp;
-      const progress = Math.min((timestamp - startTime) / (duration * 1000), 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(Math.floor(end * eased));
-      if (progress < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }, [inView, end, duration]);
-
-  return <span ref={ref} className="tabular-nums">{display.toLocaleString()}</span>;
-}
 
 // ─── Status config ────────────────────────────────────────────────────────────
 const STATUS_CFG = {

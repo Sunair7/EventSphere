@@ -7,7 +7,7 @@ import {
   ArrowLeft, MapPin, CalendarDays, Users,
   Building2, BookOpen, LayoutGrid, Clock,
   CheckCircle2, Bookmark, BookmarkCheck,
-  AlertCircle, RefreshCw, Tag, Globe,
+  AlertCircle, Tag,
   Mic2, ArrowRight, ChevronRight, Sparkles,
   Star,
 } from "lucide-react";
@@ -100,7 +100,7 @@ function SessionCardSkeleton() {
 }
 
 // ─── Expo Banner Hero ─────────────────────────────────────────────────────────
-function ExpoBannerHero({ banner, title, status, startDate, theme }) {
+function ExpoBannerHero({ banner, title, status, theme }) {
   const isOngoing = status === "ongoing";
 
   if (banner?.url) {

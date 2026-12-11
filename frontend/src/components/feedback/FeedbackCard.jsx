@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { User, Clock, Flag, Trash2, Edit, Check, X } from "lucide-react";
+import { Clock, Flag, Trash2, Edit, Check, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/utils/cn";
 import FeedbackStars from "./FeedbackStars";

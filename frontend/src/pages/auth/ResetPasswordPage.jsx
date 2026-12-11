@@ -7,7 +7,6 @@ import { useMutation }      from '@tanstack/react-query';
 import { motion }           from 'framer-motion';
 import { Eye, EyeOff, Lock, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react';
 import api                  from '@/utils/api';
-import { useAuth }          from '@/context/AuthContext';
 import { cn }               from '@/utils/cn';
 
 const schema = z
@@ -56,7 +55,6 @@ function PasswordInput({ id, placeholder, registration, error, autoComplete }) {
 export default function ResetPasswordPage() {
   const { token }    = useParams();
   const navigate     = useNavigate();
-  const { setAccessToken } = useAuth() || {};
 
   const {
     register,

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { motion, useInView } from "framer-motion";
 import {
   Building2,
@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
-  AlertCircle,
   ArrowRight,
   ShieldCheck,
   FileText,
@@ -21,7 +20,6 @@ import {
   Sparkles,
   Star,
   Mic2,
-  TrendingUp,
   RefreshCw,
 } from "lucide-react";
 import { format, isPast, isFuture } from "date-fns";
@@ -524,7 +522,6 @@ export default function ExhibitorDashboard() {
   const [isCancelling, setIsCancelling] = useState(false);
 
   // Inside the component, add this useEffect:
-  const queryClient = useQueryClient();
 
   // useEffect(() => {
   //   // Clear cache on mount to prevent stale data

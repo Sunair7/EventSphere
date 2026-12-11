@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
@@ -15,14 +15,10 @@ import {
   Tag,
   Users,
   Building2,
-  Info,
   ArrowRight,
   Bookmark,
   BookmarkCheck,
-  Image,
   Sparkles,
-  Globe,
-  ExternalLink,
   RefreshCw,
   XCircle,
   DollarSign,
@@ -30,7 +26,6 @@ import {
 import { format, differenceInDays, isPast } from "date-fns";
 import toast from "react-hot-toast";
 import api from "@/utils/api";
-import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/utils/cn";
 import { useBooth } from "@/hooks/useBooth";
 
@@ -420,7 +415,6 @@ function ExpoBannerHero({ banner, title, status }) {
 export default function ExhibitorExpoDetail() {
   const { id } = useParams();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
   const [mutatingId, setMutatingId] = useState(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [selectedBoothId, setSelectedBoothId] = useState(null);

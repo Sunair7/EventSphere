@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion, useInView, useMotionValue, useSpring, animate, useTransform } from 'framer-motion';
 import {
-  CalendarDays, LayoutGrid, Users, MessageSquare,
+  CalendarDays, LayoutGrid, MessageSquare,
   BarChart3, ShieldCheck, ArrowRight, Building2,
-  Ticket, MapPin, BookOpen, Zap, Globe,
+  Ticket, MapPin, BookOpen, Zap,
   CheckCircle2, Star, Sparkles, Image,
 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -620,7 +620,7 @@ export default function LandingPage() {
       <section className="border-b border-outline-variant bg-surface-container-low py-10">
         <div className="mx-auto max-w-container px-container-pad">
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-            {STATS.map((stat, i) => (
+            {STATS.map((stat) => (
               <StatCounter key={stat.label} {...stat} />
             ))}
           </div>

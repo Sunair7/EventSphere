@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import {
@@ -14,12 +14,7 @@ import {
   ChevronRight,
   Tag,
   ShieldCheck,
-  ArrowRight,
   Sparkles,
-  MapPin,
-  Users,
-  Star,
-  ExternalLink,
 } from "lucide-react";
 import { FaLinkedin, FaXTwitter } from "react-icons/fa6";
 import api from "@/utils/api";
@@ -94,7 +89,6 @@ function ExhibitorCardSkeleton() {
 
 // ─── Exhibitor card ───────────────────────────────────────────────────────────
 function ExhibitorCard({ exhibitor, index, onMessage }) {
-  const industries = exhibitor.industry ? [exhibitor.industry] : [];
   const colors = [
     "from-secondary/20 to-secondary/5",
     "from-tertiary/20 to-tertiary/5",

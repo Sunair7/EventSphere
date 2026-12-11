@@ -3,7 +3,7 @@ import { useParams, Link }                       from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence }               from 'framer-motion';
 import {
-  ArrowLeft, Users, CheckCircle2, Clock,
+  ArrowLeft, Users, CheckCircle2,
   MapPin, Mic2, BookOpen, Send, XCircle,
   AlertCircle, RefreshCw, ExternalLink,
   UserCheck, Tag, Wifi, Search, X,

@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Upload, X, Image, Loader2, AlertCircle } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Upload, X, AlertCircle } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
 export default function ImageUpload({ 

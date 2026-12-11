@@ -6,9 +6,9 @@ import {
   Search, X, Compass, MapPin, CalendarDays,
   Building2, BookOpen, ArrowRight, AlertCircle,
   RefreshCw, ChevronLeft, ChevronRight, Tag,
-  Sparkles, Image, Users, Clock, Globe,
+  Sparkles, Image, Users, Clock,
 } from 'lucide-react';
-import { format, isFuture, isPast, differenceInDays } from 'date-fns';
+import { format, differenceInDays } from 'date-fns';
 import api                          from '@/utils/api';
 import { cn }                       from '@/utils/cn';
 import { useAuth }                  from '@/context/AuthContext';
@@ -184,8 +184,6 @@ function ExpoCard({ expo, index, basePath }) {
   const isCompleted = expo.status === 'completed';
   const startDate   = new Date(expo.startDate);
   const endDate     = new Date(expo.endDate);
-  // ✅ isPast is already imported at the top, so this works
-  const isPastEvent = isPast(endDate);
 
   return (
     <motion.div

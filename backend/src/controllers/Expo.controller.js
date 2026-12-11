@@ -6,7 +6,6 @@ const Expo               = require('../models/Expo');
 const Booth              = require('../models/Booth');
 const Session            = require('../models/Session');
 const Notification       = require('../models/Notification');
-const { BOOTH_SIZES, BOOTH_TYPES } = require('../models/Booth'); 
 
 // NOTE: Ensure these utilities are correctly imported based on your project structure
 const { deleteCloudinaryImage, extractPublicId } = require('../middleware/Upload.middleware');

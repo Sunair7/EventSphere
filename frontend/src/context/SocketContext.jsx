@@ -39,7 +39,7 @@ const createSocket = (namespace) =>
 
 // ─── Provider ─────────────────────────────────────────────────────────────────
 export function SocketProvider({ children }) {
-  const { isAuth, user } = useAuth();
+  const { isAuth } = useAuth();
 
   // Namespace socket refs — stable across renders
   const boothSocketRef  = useRef(null);

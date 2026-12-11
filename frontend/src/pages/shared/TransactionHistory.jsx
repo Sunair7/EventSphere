@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
   Receipt,
@@ -10,8 +9,6 @@ import {
   Clock,
   AlertCircle,
   Building2,
-  DollarSign,
-  Calendar,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { usePayment } from '@/hooks/usePayment';

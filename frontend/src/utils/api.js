@@ -1,6 +1,5 @@
 import axios from 'axios';
 import { getAccessToken, setAccessToken, clearAccessToken } from '@/context/AuthContext';
-import toast from 'react-hot-toast'; // Add this import
 
 // ─── Base Instance ────────────────────────────────────────────────────────────
 const api = axios.create({

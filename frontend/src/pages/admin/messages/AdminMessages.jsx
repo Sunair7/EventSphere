@@ -997,7 +997,7 @@ const isMine = senderIdValue === currentUserId;
               });
 
               toast.success(`"${file.name}" attached.`, { id: toastId });
-            } catch (err) {
+            } catch {
               toast.error("Upload failed.", { id: toastId });
             }
 

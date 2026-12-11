@@ -630,48 +630,6 @@ const releaseBooth = async (req, res, next) => {
   }
 };
 
-// ─── Lock booth (exhibitor optimistic lock) ──────────────────────────────────
-const lockBooth = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user._id;
-
-    const booth = await Booth.findById(id);
-    if (!booth) {
-      return next(createError(404, 'Booth not found.'));
-    }
-
-    if (booth.status !== 'available') {
-      return next(createError(400, `Booth is already ${booth.status}.`));
-    }
-
-    if (booth.reservationLocked) {
-      return next(createError(400, 'Booth is currently locked by another user.'));
-    }
-
-    // Lock for 30 seconds (optimistic UI lock). Conditional update so two
-    // concurrent requests cannot both get the lock.
-    const expiresAt = new Date(Date.now() + 30 * 1000);
-    const { modifiedCount } = await Booth.updateOne(
-      { _id: booth._id, status: 'available', reservationLocked: false },
-      { $set: { reservationLocked: true, lockedBy: userId, reservationExpiresAt: expiresAt } },
-    );
-    if (modifiedCount === 0) {
-      return next(createError(409, 'Booth was just locked by another user.'));
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: 'Booth locked successfully.',
-      data: {
-        expiresAt,
-      },
-    });
-  } catch (err) {
-    return next(err);
-  }
-};
-
 // ─── Get availability summary ────────────────────────────────────────────────
 const getAvailabilitySummary = async (req, res, next) => {
   try {
@@ -851,7 +809,6 @@ module.exports = {
   approveBooth,
   rejectBooth,
   releaseBooth,
-  lockBooth,
   getAvailabilitySummary,
   getPublicGrid,
   generateBooths,      // ✅ ADD THIS

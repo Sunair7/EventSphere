@@ -481,7 +481,7 @@ BoothSchema.methods.release = async function (adminId, reason = null) {
 // Clean up expired locks (called by cron job)
 BoothSchema.methods.cleanupExpiredLock = async function () {
   if (this.reservationLocked && this.reservationExpiresAt && new Date() >= this.reservationExpiresAt) {
-    // A short UI lock (lockBooth) never leaves 'available', and cancelReservation
+    // A lock on a non-pending booth (e.g. from the removed REST lock endpoint) has no reservation; cancelReservation
     // only accepts 'pending', so just drop the lock.
     if (this.status !== 'pending') {
       this.reservationLocked = false;

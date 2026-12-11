@@ -14,7 +14,6 @@ const {
   approveBooth,
   rejectBooth,
   releaseBooth,
-  lockBooth,
   getAvailabilitySummary,
   getPublicGrid,
   generateBooths,   
@@ -291,17 +290,6 @@ router.delete(
 );
 
 // ─── Booth Workflow Routes ────────────────────────────────────────────────────
-
-// Exhibitor — acquire a 30-second optimistic UI lock
-router.post(
-  '/:id/lock',
-  protect,
-  authorizeRoles('exhibitor'),
-  requireEmailVerified,
-  requireProfileComplete,
-  mongoId('id'),
-  lockBooth
-);
 
 // Exhibitor — submit a reservation (available → pending)
 router.post(

@@ -122,6 +122,8 @@ app.use(
 );
 
 // ─── Body Parsers ─────────────────────────────────────────────────────────────
+// Stripe signature check needs the raw bytes, so this must run before express.json.
+app.use("/api/v1/payments/webhook", express.raw({ type: "application/json" }));
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 

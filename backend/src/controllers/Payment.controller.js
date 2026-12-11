@@ -740,7 +740,9 @@ const handleWebhook = async (req, res, next) => {
       case 'payment_intent.succeeded': {
         const paymentIntent = event.data.object;
         const transactionId = paymentIntent.metadata.transactionId;
-        if (transactionId) {
+        // Stripe retries and may deliver twice: only confirm a still-pending transaction.
+        const transaction = transactionId && await Transaction.findById(transactionId);
+        if (transaction?.status === 'pending') {
           await paymentService.confirmPayment(paymentIntent.id, transactionId);
         }
         break;

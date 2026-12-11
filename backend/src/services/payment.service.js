@@ -86,6 +86,15 @@ class PaymentService {
       const stripe = require('stripe')(this.stripeSecret);
       const paymentIntent = await stripe.paymentIntents.retrieve(paymentId);
 
+      // paymentId is client-supplied: the intent must be the one created for this transaction.
+      if (
+        paymentIntent.metadata?.transactionId !== transaction._id.toString() ||
+        paymentIntent.amount !== transaction.amount ||
+        paymentIntent.currency !== String(transaction.currency).toLowerCase()
+      ) {
+        throw new Error('Payment does not match this transaction.');
+      }
+
       if (paymentIntent.status === 'succeeded') {
         await transaction.markAsPaid('stripe', paymentId);
         await this.handlePaymentSuccess(transaction);

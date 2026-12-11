@@ -649,17 +649,22 @@ const lockBooth = async (req, res, next) => {
       return next(createError(400, 'Booth is currently locked by another user.'));
     }
 
-    // Lock for 30 seconds (optimistic UI lock)
-    booth.reservationLocked = true;
-    booth.lockedBy = userId;
-    booth.reservationExpiresAt = new Date(Date.now() + 30 * 1000);
-    await booth.save();
+    // Lock for 30 seconds (optimistic UI lock). Conditional update so two
+    // concurrent requests cannot both get the lock.
+    const expiresAt = new Date(Date.now() + 30 * 1000);
+    const { modifiedCount } = await Booth.updateOne(
+      { _id: booth._id, status: 'available', reservationLocked: false },
+      { $set: { reservationLocked: true, lockedBy: userId, reservationExpiresAt: expiresAt } },
+    );
+    if (modifiedCount === 0) {
+      return next(createError(409, 'Booth was just locked by another user.'));
+    }
 
     return res.status(200).json({
       success: true,
       message: 'Booth locked successfully.',
       data: {
-        expiresAt: booth.reservationExpiresAt,
+        expiresAt,
       },
     });
   } catch (err) {

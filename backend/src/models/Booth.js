@@ -359,6 +359,24 @@ BoothSchema.methods.reserve = async function (userId, expiresInMinutes = 15) {
     throw new Error('Booth is currently locked by another user.');
   }
 
+  const claim = {
+    status: 'pending',
+    assignedTo: userId,
+    reservationLocked: true,
+    lockedBy: userId,
+    reservationExpiresAt: new Date(Date.now() + expiresInMinutes * 60 * 1000),
+  };
+
+  // The checks above read a possibly stale copy; claim atomically so two
+  // concurrent requests cannot both reserve the same booth.
+  const { modifiedCount } = await this.constructor.updateOne(
+    { _id: this._id, status: 'available', reservationLocked: false },
+    { $set: claim },
+  );
+  if (modifiedCount === 0) {
+    throw Object.assign(new Error('Booth was just reserved by another user.'), { statusCode: 409 });
+  }
+
   // ✅ Initialize history if it doesn't exist
   if (!this.history) {
     this.history = [];
@@ -371,11 +389,7 @@ BoothSchema.methods.reserve = async function (userId, expiresInMinutes = 15) {
     note: 'Booth reserved, awaiting payment',
   });
 
-  this.status = 'pending';
-  this.assignedTo = userId;
-  this.reservationLocked = true;
-  this.lockedBy = userId;
-  this.reservationExpiresAt = new Date(Date.now() + expiresInMinutes * 60 * 1000);
+  this.set(claim);
 
   return this.save();
 };
@@ -467,11 +481,20 @@ BoothSchema.methods.release = async function (adminId, reason = null) {
 // Clean up expired locks (called by cron job)
 BoothSchema.methods.cleanupExpiredLock = async function () {
   if (this.reservationLocked && this.reservationExpiresAt && new Date() >= this.reservationExpiresAt) {
+    // A short UI lock (lockBooth) never leaves 'available', and cancelReservation
+    // only accepts 'pending', so just drop the lock.
+    if (this.status !== 'pending') {
+      this.reservationLocked = false;
+      this.reservationExpiresAt = null;
+      this.lockedBy = null;
+      return this.save();
+    }
+
     // ✅ Initialize history if it doesn't exist
     if (!this.history) {
       this.history = [];
     }
-    
+
     return this.cancelReservation(
       this.lockedBy,
       'Reservation expired - payment not completed within time limit'
@@ -622,7 +645,12 @@ BoothSchema.statics.cleanupExpiredLocks = async function () {
 
   const results = [];
   for (const booth of expired) {
-    results.push(await booth.cleanupExpiredLock());
+    // One bad booth must not stop the others from being cleaned up.
+    try {
+      results.push(await booth.cleanupExpiredLock());
+    } catch (err) {
+      console.error(`[Booth] Failed to clean up lock on booth ${booth._id}:`, err.message);
+    }
   }
 
   return results;

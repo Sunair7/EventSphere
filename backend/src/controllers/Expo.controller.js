@@ -87,8 +87,7 @@ const createExpo = async (req, res, next) => {
           boothNumber:     num,
           dimensions:      `${floorPlanConfig.boothWidth || 3}m x ${floorPlanConfig.boothHeight || 3}m`,
           gridCoordinates: { row: r, col: c },
-          price:           boothPrice || 0,
-          currency:        boothCurrency || 'USD',
+          pricing:         { basePrice: boothPrice || 0, currency: boothCurrency || 'USD' },
         });
       }
     }
@@ -325,16 +324,11 @@ const updateExpo = async (req, res, next) => {
     await expo.save();
 
     // If booth price is updated, update all existing booths as well
+    // Only 'available' booths: pending/assigned booths keep the price they were reserved at.
     if (req.body.boothPrice !== undefined) {
-      await Booth.updateMany(
-        { expoId: id },
-        { 
-          $set: { 
-            price: req.body.boothPrice,
-            currency: req.body.boothCurrency || 'USD'
-          } 
-        }
-      );
+      const boothSet = { 'pricing.basePrice': req.body.boothPrice };
+      if (req.body.boothCurrency !== undefined) boothSet['pricing.currency'] = req.body.boothCurrency;
+      await Booth.updateMany({ expoId: id, status: 'available' }, { $set: boothSet });
     }
 
     return res.status(200).json({

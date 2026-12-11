@@ -67,7 +67,7 @@ const getDashboardOverview = async (_req, res, next) => {
           $group: {
             _id:          '$status',
             count:        { $sum: 1 },
-            totalRevenue: { $sum: '$pricing.basePrice' },
+            totalRevenue: { $sum: { $cond: [{ $eq: ['$status', 'assigned'] }, '$pricing.basePrice', 0] } },
           },
         },
         { $project: { status: '$_id', count: 1, totalRevenue: 1, _id: 0 } },

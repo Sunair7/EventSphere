@@ -184,6 +184,10 @@ const sendMessage = async (req, res, next) => {
 
     const { receiverId, content, type, attachment, replyTo, expoId } = req.body;
 
+    if (!content && !attachment) {
+      return next(createError(400, 'Message must contain either text content or an attachment.'));
+    }
+
     if (!mongoose.Types.ObjectId.isValid(receiverId)) {
       return next(createError(400, 'Invalid receiver ID format.'));
     }

@@ -619,12 +619,10 @@ function RevenuePanel() {
 
   // Revenue Trend: /analytics/dashboard does not provide time-series.
   // Replace fabricated data with a single-point chart so the tab renders reliably.
-  // Convert backend cents (or large integer money) into display units for charts/ticks.
+  // Backend money is always cents; convert to display units for charts/ticks.
   const toDisplayMoney = (amount) => {
     const n = Number(amount);
-    if (!Number.isFinite(n)) return 0;
-    const looksLikeCents = Number.isInteger(n) && n >= 1000;
-    return looksLikeCents ? n / 100 : n;
+    return Number.isFinite(n) ? n / 100 : 0;
   };
 
   const monthlyTrend = [{ month: 'Total', revenue: toDisplayMoney(totalRevenue) }];
@@ -635,16 +633,12 @@ function RevenuePanel() {
         {isLoading
           ? Array.from({ length: 4 }).map((_, i) => <MetricSkeleton key={i} />)
           : [
+              { label: 'Total Booths', value: booths?.total ?? 0, sub: 'Across all expos', delay: 0 },
               {
-                label: 'Expected Revenue (Assigned)',
-                value: totalRevenue * (booths?.assigned && booths?.total ? (booths.assigned / booths.total) : 0),
-                sub: 'Assumes each booth is priced similarly (approx)',
-                delay: 0,
-              },
-              {
-                label: 'Actual Revenue (All Booths)',
-                value: totalRevenue,
-                sub: 'Sum of all booths (available + pending + assigned)',
+                label: 'Revenue from assigned booths',
+                // Backend sends cents; format as dollars (MetricCard renders strings as-is).
+                value: `$${toDisplayMoney(totalRevenue).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+                sub: 'Booth list price, not payments received',
                 delay: 0.05,
               },
               { label: 'Assigned Booths', value: booths?.assigned ?? 0, sub: `Occupancy: ${occupancyRate.toFixed(1)}%`, delay: 0.1 },
@@ -653,7 +647,7 @@ function RevenuePanel() {
               <MetricCard
                 key={label}
                 label={label}
-                value={typeof value === 'number' ? value : 0}
+                value={value}
                 sub={sub}
                 delay={delay}
               />

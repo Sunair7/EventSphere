@@ -58,17 +58,11 @@ const sendMessageValidation = [
     .withMessage(`Message type must be one of: ${MESSAGE_TYPES.join(', ')}.`),
 
   body('content')
-    .optional({ nullable: true })
+    .optional({ values: 'falsy' }) // "" = attachment-only message; controller enforces content-or-attachment
     .isString().withMessage('Content must be a string.')
     .trim()
     .isLength({ min: 1, max: 2000 })
-    .withMessage('Message content must be between 1 and 2000 characters.')
-    .custom((content, { req }) => {
-      if (!content && !req.body.attachment) {
-        throw new Error('Message must contain either text content or an attachment.');
-      }
-      return true;
-    }),
+    .withMessage('Message content must be between 1 and 2000 characters.'),
 
   body('attachment')
     .optional({ nullable: true })

@@ -113,6 +113,44 @@ async function runRaceTests(t) {
     assert.ok(sent.some((n) => n.recipient === 'admin1' && n.title === 'Session over capacity'));
   });
 
+  const payBooth = async (st, boothFields, payer) => {
+    const Notification = require('./Notification');
+    const User = require('./User');
+    require('./Expo'); // success path populates booth.expoId
+    const ExhibitorProfile = require('./Exhibitorprofile');
+    const PaymentService = require('../services/payment.service');
+    const sent = [];
+    st.mock.method(Notification, 'createAndEmit', async (_io, n) => { sent.push(n); });
+    st.mock.method(User, 'find', () => ({ select: () => ({ lean: async () => [{ _id: 'admin1' }] }) }));
+    st.mock.method(User, 'findById', async () => ({ name: 'Payer', role: 'exhibitor' }));
+    st.mock.method(ExhibitorProfile, 'findOne', async () => null);
+
+    const expoId = id();
+    const { _id } = await Booth.create({ expoId, boothNumber: 'P1', gridCoordinates: { row: 0, col: 0 }, ...boothFields });
+    const tx = { _id: id(), type: 'booth_reservation', referenceId: _id, userId: payer, amount: 500, invoiceNumber: 'INV-2', expoId };
+    await new PaymentService({ mockMode: true }).handlePaymentSuccess(tx);
+    return { sent, stored: await Booth.findById(_id) };
+  };
+
+  await t.test('a paid booth reservation assigns the payer\'s own pending booth', async (st) => {
+    const payer = id();
+    const { stored } = await payBooth(st, { status: 'pending', assignedTo: payer, reservationLocked: true, lockedBy: payer }, payer);
+    assert.strictEqual(stored.status, 'assigned');
+    assert.strictEqual(stored.assignedTo.toString(), payer.toString());
+    assert.strictEqual(stored.reservationLocked, false);
+  });
+
+  await t.test('a late booth payment never overwrites another exhibitor and alerts admins', async (st) => {
+    const other = id();
+    const payer = id();
+    const { sent, stored } = await payBooth(st, { status: 'pending', assignedTo: other }, payer);
+    assert.strictEqual(stored.status, 'pending');
+    assert.strictEqual(stored.assignedTo.toString(), other.toString());
+    assert.ok(sent.some((n) => n.recipient === 'admin1' && n.title === 'Paid booth no longer available'));
+    assert.ok(sent.some((n) => n.recipient === payer));
+    assert.ok(!sent.some((n) => n.type === 'payment_success' || n.type === 'booth_confirmed'));
+  });
+
   await t.test('addAttendeeIfRoom reports full and stores subdocument defaults', async () => {
     const { _id } = await newSession(1);
     const first = await Session.addAttendeeIfRoom(_id, id());

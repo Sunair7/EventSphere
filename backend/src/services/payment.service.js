@@ -177,33 +177,67 @@ async handlePaymentSuccess(transaction) {
 
   // Update the referenced item
   if (type === 'booth_reservation') {
-    const booth = await Booth.findById(referenceId);
-    if (booth) {
-      booth.status = 'assigned';
-      booth.assignedTo = userId;
-      booth.assignedAt = new Date();
-      booth.reservationExpiresAt = null;
-      booth.reservationLocked = false;
-      await booth.save();
+    const booth = await Booth.findOneAndUpdate(
+      {
+        _id: referenceId,
+        isDeleted: { $ne: true },
+        $or: [{ status: 'pending', assignedTo: userId }, { status: 'available' }],
+      },
+      {
+        $set: {
+          status: 'assigned',
+          assignedTo: userId,
+          assignedAt: new Date(),
+          reservationExpiresAt: null,
+          reservationLocked: false,
+          lockedBy: null,
+        },
+      },
+      { new: true },
+    );
+    if (!booth) {
+      // Late payment (e.g. webhook after the reservation expired): never overwrite another exhibitor's booth.
+      console.error(`[Payment] Booth ${referenceId} unavailable after paid reservation (transaction ${transaction._id}).`);
+      const admins = await User.find({ role: 'admin', isActive: true }).select('_id').lean();
+      for (const admin of admins) {
+        await Notification.createAndEmit(this.io, {
+          recipient: admin._id,
+          type: 'system',
+          title: 'Paid booth no longer available',
+          body: `A booth payment completed after the booth was taken by someone else. A refund is needed. Invoice: ${transaction.invoiceNumber}`,
+          link: `/admin/transactions/${transaction._id}`,
+          referenceId: transaction._id,
+          referenceModel: null,
+        });
+      }
+      await Notification.createAndEmit(this.io, {
+        recipient: userId,
+        type: 'system',
+        title: 'Booth no longer available',
+        body: `We received your payment, but the booth was taken before it completed. An admin will arrange a refund. Invoice: ${transaction.invoiceNumber}`,
+        link: `/exhibitor/dashboard`,
+        referenceId: transaction._id,
+        referenceModel: null,
+      });
+      return;
+    }
+    // ✅ UPDATE EXHIBITOR PROFILE
+    const profile = await ExhibitorProfile.findOne({ userId });
+    if (profile) {
+      // Check if already assigned
+      const alreadyAssigned = profile.assignedBooths.some(
+        (ab) => ab.boothId?.toString() === booth._id.toString()
+      );
       
-      // ✅ UPDATE EXHIBITOR PROFILE
-      const profile = await ExhibitorProfile.findOne({ userId });
-      if (profile) {
-        // Check if already assigned
-        const alreadyAssigned = profile.assignedBooths.some(
-          (ab) => ab.boothId?.toString() === booth._id.toString()
-        );
-        
-        if (!alreadyAssigned) {
-          profile.assignedBooths.push({
-            boothId: booth._id,
-            expoId: booth.expoId,
-            assignedBy: userId,
-            assignedAt: new Date(),
-          });
-          await profile.save();
-          console.log(`✅ Added booth ${booth.boothNumber} to exhibitor profile`);
-        }
+      if (!alreadyAssigned) {
+        profile.assignedBooths.push({
+          boothId: booth._id,
+          expoId: booth.expoId,
+          assignedBy: userId,
+          assignedAt: new Date(),
+        });
+        await profile.save();
+        console.log(`✅ Added booth ${booth.boothNumber} to exhibitor profile`);
       }
     }
   } else if (type === 'session_registration') {
